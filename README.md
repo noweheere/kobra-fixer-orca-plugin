@@ -1,0 +1,37 @@
+# Kobra-Fixer für Orca
+
+Ein Orca-Plugin mit eigenem Tab für den **Anycubic Kobra 3 Max mit Rinkhals**. Es zeigt Druckvorschau und Prüfbericht, repariert eine Kopie des G-Codes und kann sie über Moonraker in den Druckerspeicher übertragen. Der Upload startet und plant keinen Druck.
+
+## Integration
+
+1. [kobra-fixer-orca.py](kobra-fixer-orca.py) als Datei herunterladen.
+2. In Orca **Datei → Plugins → Install local plugin** öffnen. Je nach Version liegt die Option im Dropdown neben **Install plugin**.
+3. Die Python-Datei wählen und **Kobra 3 Max Fixer Tab** aktivieren. Wenn der Tab unter den weiteren Plugin-Tabs liegt, den Überlauf öffnen.
+4. Eine Platte mit dem Kobra-3-Max-Profil slicen. In **OrcaMCP** unter **Kobra-Fixer → Geslicte Platte aus Orca wählen** die aktuell ausgewählte Platte übernehmen. Dafür muss die lokale MCP-Schnittstelle der laufenden OrcaMCP-Instanz erreichbar sein.
+5. In **Standard-OrcaSlicer** den G-Code normal exportieren und im Tab über **Oder vorhandenen G-Code öffnen** wählen. Optional kann der Prozess unter **Others → Slicing Pipeline Plugin** die Fähigkeit **Kobra-Export an Fixer übergeben** verwenden. Nach einem normalen Dateiexport übernimmt die Schaltfläche im Tab dann die zuletzt erfasste Kopie.
+6. Prüfbericht ansehen und **Datei fixen** wählen. Für den direkten Upload die private IPv4-Adresse von Rinkhals angeben, **In den Druckerspeicher hochladen** und **Upload bestätigen** wählen.
+
+Die direkte Plattenübernahme setzt OrcaMCP mit identifizierbaren lokalen Instanzen voraus. Geprüfte OrcaMCP-Version unter Windows: **2.6.0.3-dev**. Für Standard-OrcaSlicer ist ein Build mit Python-Plugins und der [Pages-API](https://github.com/OrcaSlicer/OrcaSlicer/wiki/pages) nötig. Der manuelle Dateipfad ist dafür vorgesehen. macOS und Linux wurden für diesen Stand nicht end-to-end geprüft.
+
+Orca kann beim Aktivieren oder Verwenden nach Plugin-Berechtigungen fragen. Hintergrundarbeit dient der Plattenübernahme und dem Upload. Die direkte Plattenübernahme spricht mit der eigenen OrcaMCP-Instanz über Loopback. Der Drucker-Upload verwendet die im Tab eingegebene private LAN-Adresse und Moonrakers HTTP-API. Das Plugin nutzt keinen Cloud-Dienst für G-Code-Dateien.
+
+## G-Code, Vorschau und ACE
+
+- Der Prüfbericht unterscheidet inkompatible Kommentarzeilen von Rinkhals-Ergänzungen. Druckbefehle und die zuvor exportierte Originaldatei werden nicht bearbeitet.
+- Bei vorhandener Orca-Draufsicht kann das Plugin sie aus einem passenden .gcode.3mf-Paket übernehmen. Alternativ erzeugt es eine schematische Ansicht aus den G-Code-Objektumrissen.
+- Für ACE kann der Tab Werkzeugnummern, Material und Druckfarben auslesen. Die tatsächlichen Spulenplätze und Spulenfarben stammen aus deiner Zuordnung. Wenn eine .acm-Datei erforderlich ist, verwende den ZIP-Export mit G-Code, .acm und .thumbs. Der direkte Upload überträgt G-Code allein.
+- Benötigt der Drucker besondere Authentifizierung oder einen HTTP-Port abweichend von 80, verwende den Dateiexport und übertrage das Ergebnis über deine Rinkhals-Oberfläche.
+
+## Entwickeln und prüfen
+
+Die installierbare Einzeldatei enthält das Python-Plugin und die HTML-Oberfläche. [plugin.py.in](plugin.py.in), [fixer.html](fixer.html) und [fixer.css](fixer.css) sind die editierbaren Quellen.
+
+    python build.py
+    python test_plugin.py
+    node test_ui.mjs
+
+Der Python-Test nutzt lokale OrcaMCP- und Moonraker-Testendpunkte. Der JavaScript-Test prüft die tatsächlichen HTML-Elemente, die Filterlogik und den Bedienablauf mit einer simulierten Orca-Bridge. Keiner der Tests sendet G-Code an einen echten Drucker.
+
+## Orca Cloud Plugin Hub
+
+Die Schritte für eine öffentliche Veröffentlichung und spätere Releases stehen in [PLUGIN-HUB.md](PLUGIN-HUB.md).

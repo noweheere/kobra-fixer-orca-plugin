@@ -1,0 +1,373 @@
+# /// script
+# requires-python = ">=3.12"
+# dependencies = []
+#
+# [tool.orcaslicer.plugin]
+# name = "Kobra 3 Max Fixer Tab"
+# description = "Prüft Kobra-3-Max-G-Code und sendet korrigierte Kopien an Rinkhals."
+# author = "noweheere"
+# version = "0.2.0"
+# ///
+
+import base64
+import http.client
+import ipaddress
+import json
+import os
+import re
+import shutil
+import threading
+import uuid
+import zipfile
+from pathlib import Path
+from urllib.parse import quote
+
+import orca
+
+CHUNK = 512 * 1024
+MAX_UPLOAD = 4 * 1024**3 - 1
+export_lock = threading.Lock()
+HTML = __EMBEDDED_HTML__
+
+
+def storage():
+    return Path(orca.host.plugin.storage())
+
+
+def checked_name(name):
+    if not isinstance(name, str) or not name.lower().endswith(".gcode"):
+        raise ValueError("Eine .gcode-Datei wird benötigt.")
+    return name.replace("\\", "/").rsplit("/", 1)[-1]
+
+
+def printer_address(value):
+    if not isinstance(value, str):
+        raise ValueError("Gib die lokale IPv4-Adresse von Rinkhals ein.")
+    try:
+        address = ipaddress.IPv4Address(value)
+    except ipaddress.AddressValueError as exc:
+        raise ValueError("Gib die IPv4-Adresse ohne URL oder Port ein.") from exc
+    private = address.packed[0] == 10 or address.packed[:2] == bytes((192, 168)) or (
+        address.packed[0] == 172 and 16 <= address.packed[1] <= 31
+    )
+    if not private:
+        raise ValueError("Für den Upload ist eine private LAN-Adresse erforderlich.")
+    return str(address)
+
+
+def printer_upload(path, filename, host):
+    # The target name is unique even if the request times out after Moonraker accepted it.
+    stem = re.sub(r"[^a-zA-Z0-9_.-]", "_", filename[:-6]).lstrip(".")[:90] or "kobra"
+    remote = f"{stem}-{uuid.uuid4().hex[:8]}.gcode"
+    boundary = uuid.uuid4().hex
+    start = (
+        f'--{boundary}\r\nContent-Disposition: form-data; name="root"\r\n\r\ngcodes\r\n'
+        f'--{boundary}\r\nContent-Disposition: form-data; name="print"\r\n\r\nfalse\r\n'
+        f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{remote}"\r\n'
+        'Content-Type: application/octet-stream\r\n\r\n'
+    ).encode("ascii")
+    end = f"\r\n--{boundary}--\r\n".encode("ascii")
+    size = path.stat().st_size
+    connection = http.client.HTTPConnection(host, timeout=180)
+    try:
+        connection.putrequest("POST", "/server/files/upload")
+        connection.putheader("Content-Type", f"multipart/form-data; boundary={boundary}")
+        connection.putheader("Content-Length", str(len(start) + size + len(end)))
+        connection.endheaders()
+        connection.send(start)
+        with path.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(CHUNK), b""):
+                connection.send(chunk)
+        connection.send(end)
+        response = connection.getresponse()
+        payload = response.read(1024 * 1024)
+        if response.status != 201:
+            raise OSError(f"Moonraker meldet HTTP {response.status}.")
+        data = json.loads(payload)
+        data = data.get("result", data)
+        if (
+            data.get("item", {}).get("root") != "gcodes"
+            or data["item"].get("path") != remote
+            or data["item"].get("size") != size
+            or data.get("print_started") is not False
+            or data.get("print_queued") is not False
+        ):
+            raise OSError("Upload nicht eindeutig bestätigt. Bitte Dateiliste und Druckstatus prüfen.")
+        connection.request("GET", f"/server/files/metadata?filename={quote(remote)}")
+        response = connection.getresponse()
+        metadata = json.loads(response.read(1024 * 1024)).get("result", {})
+        if response.status != 200 or metadata.get("filename") != remote or metadata.get("size") != size:
+            raise OSError("Die Datei konnte am Drucker nicht eindeutig bestätigt werden.")
+        return {"name": remote}
+    finally:
+        connection.close()
+
+
+def current_mcp():
+    for port in range(13618, 13628):
+        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=0.35)
+        try:
+            connection.request("GET", "/mcp")
+            response = connection.getresponse()
+            if response.status != 200:
+                continue
+            identity = json.loads(response.read(256 * 1024)).get("instance")
+            if (
+                isinstance(identity, dict)
+                and identity.get("pid") == os.getpid()
+                and identity.get("port") == port
+                and isinstance(identity.get("instance_id"), str)
+                and identity["instance_id"]
+            ):
+                return identity
+        except (OSError, ValueError, AttributeError, http.client.HTTPException):
+            continue
+        finally:
+            connection.close()
+    return None
+
+
+def export_current_plate(folder, instance):
+    revision = uuid.uuid4().hex
+    archive = folder / f"{revision}.gcode.3mf"
+    gcode = folder / f"{revision}.gcode"
+    top = folder / f"{revision}.png"
+    request = {
+        "jsonrpc": "2.0", "id": 1, "method": "tools/call",
+        "params": {"name": "export_gcode", "arguments": {"output_path": str(archive)},
+                   "_meta": {"orcamcp/instance": instance["instance_id"]}}
+    }
+    connection = http.client.HTTPConnection("127.0.0.1", int(instance["port"]), timeout=180)
+    complete = False
+    try:
+        connection.request("POST", "/mcp", json.dumps(request), {"Content-Type": "application/json"})
+        response = connection.getresponse()
+        payload = json.loads(response.read(2 * 1024 * 1024))
+        result = payload.get("result", {})
+        answer = result.get("structuredContent") or json.loads(result.get("content", [{}])[0].get("text", "{}"))
+        if response.status != 200 or answer.get("status") != "success":
+            raise ValueError(answer.get("message") or payload.get("error", {}).get("message") or "Aktuelle Platte konnte nicht exportiert werden.")
+        with zipfile.ZipFile(archive) as sliced:
+            entries = [entry for entry in sliced.infolist() if re.fullmatch(r"Metadata/plate_\d+\.gcode", entry.filename)]
+            if len(entries) != 1 or not 0 < entries[0].file_size <= MAX_UPLOAD:
+                raise ValueError("Das Orca-Paket enthält keine eindeutig ausgewählte G-Code-Platte.")
+            plate = int(re.search(r"plate_(\d+)", entries[0].filename)[1])
+            with sliced.open(entries[0]) as source, gcode.open("xb") as target:
+                shutil.copyfileobj(source, target, CHUNK)
+            picture = f"Metadata/top_{plate}.png"
+            if picture in sliced.namelist() and 0 < sliced.getinfo(picture).file_size <= CHUNK:
+                top.write_bytes(sliced.read(picture))
+        project = (instance.get("project") or {}).get("name") or f"Platte-{plate}"
+        name = checked_name(f"{project}-Platte-{plate}.gcode")
+        info = {"name": name, "size": gcode.stat().st_size, "revision": revision, "plate": plate, "top": top.exists()}
+        with export_lock:
+            manifest = folder / "recent.json"
+            previous = json.loads(manifest.read_text(encoding="utf-8")).get("revision") if manifest.exists() else None
+            staging = folder / f"{revision}.json"
+            staging.write_text(json.dumps(info), encoding="utf-8")
+            staging.replace(manifest)
+            complete = True
+            if isinstance(previous, str) and re.fullmatch(r"[a-f0-9]{32}", previous):
+                for suffix in (".gcode", ".png"):
+                    (folder / f"{previous}{suffix}").unlink(missing_ok=True)
+        return info
+    finally:
+        connection.close()
+        archive.unlink(missing_ok=True)
+        if not complete:
+            gcode.unlink(missing_ok=True)
+            top.unlink(missing_ok=True)
+            (folder / f"{revision}.json").unlink(missing_ok=True)
+
+
+class KobraExport(orca.slicing.SlicingPipelineCapabilityBase):
+    def get_name(self):
+        return "Kobra-Export an Fixer übergeben"
+
+    def execute(self, ctx):
+        if ctx.step != orca.slicing.Step.psGCodePostProcess:
+            return orca.ExecutionResult.success()
+        if ctx.config_value("printer_model") != "Anycubic Kobra 3 Max" or ctx.host != "File":
+            return orca.ExecutionResult.skipped()
+        if not ctx.gcode_path:
+            return orca.ExecutionResult.skipped()
+        stage = None
+        try:
+            source = Path(ctx.gcode_path)
+            output = ctx.output_name or source.name
+            if output.lower().endswith(".gcode.3mf"):
+                output = output[:-4]
+            name = checked_name(output)
+            folder = storage()
+            revision = uuid.uuid4().hex
+            stage = folder / f"{revision}.part"
+            with source.open("rb") as original, stage.open("xb") as snapshot:
+                shutil.copyfileobj(original, snapshot, CHUNK)
+            if ctx.cancelled():
+                return orca.ExecutionResult.skipped()
+            info_stage = stage.with_suffix(".json")
+            with export_lock:
+                info = folder / "recent.json"
+                previous = None
+                if info.exists():
+                    previous = json.loads(info.read_text(encoding="utf-8")).get("revision")
+                recent = folder / f"{revision}.gcode"
+                info_stage.write_text(json.dumps({
+                    "name": name, "size": stage.stat().st_size, "revision": revision
+                }), encoding="utf-8")
+                stage.replace(recent)
+                info_stage.replace(info)
+                if isinstance(previous, str) and re.fullmatch(r"[a-f0-9]{32}", previous):
+                    for suffix in (".gcode", ".png"):
+                        (folder / f"{previous}{suffix}").unlink(missing_ok=True)
+            return orca.ExecutionResult.success("Export im Kobra-Fixer verfügbar.")
+        except (OSError, ValueError, RuntimeError) as error:
+            return orca.ExecutionResult.failure(orca.PluginResult.RecoverableError, str(error))
+        finally:
+            if stage is not None:
+                stage.unlink(missing_ok=True)
+                stage.with_suffix(".json").unlink(missing_ok=True)
+
+
+class KobraPage(orca.pages.PagesPluginCapabilityBase):
+    def __init__(self):
+        super().__init__()
+        self.pending = None
+        self.sending = False
+        self.exporting = False
+
+    def get_name(self):
+        return "Kobra-Fixer"
+
+    def get_ui(self):
+        return HTML
+
+    def _recent(self, data):
+        folder = storage()
+        with export_lock:
+            info_path = folder / "recent.json"
+            if not info_path.is_file():
+                return None
+            info = json.loads(info_path.read_text(encoding="utf-8"))
+            if data["type"] == "recent":
+                return info
+            if data["type"] == "top":
+                revision = info["revision"]
+                if revision != data.get("revision") or not re.fullmatch(r"[a-f0-9]{32}", revision) or not info.get("top"):
+                    raise ValueError("Draufsicht nicht mehr verfügbar.")
+                return base64.b64encode((folder / f"{revision}.png").read_bytes()).decode("ascii")
+            offset = data.get("offset")
+            if info["revision"] != data.get("revision") or type(offset) is not int or not 0 <= offset < info["size"]:
+                raise ValueError("Der letzte Export hat sich geändert. Bitte erneut laden.")
+            revision = info["revision"]
+            if not isinstance(revision, str) or not re.fullmatch(r"[a-f0-9]{32}", revision):
+                raise ValueError("Der gespeicherte Export ist ungültig.")
+            with (folder / f"{revision}.gcode").open("rb") as stream:
+                stream.seek(offset)
+                return base64.b64encode(stream.read(CHUNK)).decode("ascii")
+
+    def _upload(self, data):
+        action = data["type"]
+        if action == "begin":
+            if self.sending:
+                raise ValueError("Ein Upload läuft bereits.")
+            if self.pending is not None:
+                self.pending["path"].unlink(missing_ok=True)
+                self.pending = None
+            size = data.get("size")
+            if type(size) is not int or not 0 < size <= MAX_UPLOAD:
+                raise ValueError("Ungültige Upload-Größe.")
+            name = checked_name(data.get("name"))
+            printer = printer_address(data.get("printer"))
+            token = uuid.uuid4().hex
+            path = storage() / f"send-{token}.part"
+            path.touch(exist_ok=False)
+            self.pending = {"name": name, "size": size, "path": path, "token": token, "written": 0, "printer": printer}
+            return token
+        job = self.pending
+        if not job or data.get("token") != job["token"]:
+            raise ValueError("Upload-Sitzung abgelaufen.")
+        if action == "cancel":
+            self.pending = None
+            job["path"].unlink(missing_ok=True)
+            return None
+        encoded = data.get("bytes")
+        if not isinstance(encoded, str) or len(encoded) > ((CHUNK + 2) // 3) * 4:
+            raise ValueError("Ungültiger Dateiabschnitt.")
+        chunk = base64.b64decode(encoded, validate=True)
+        if not chunk or len(chunk) > CHUNK or job["written"] + len(chunk) > job["size"]:
+            raise ValueError("Dateiabschnitt ist größer als erwartet.")
+        with job["path"].open("ab") as stream:
+            stream.write(chunk)
+        job["written"] += len(chunk)
+        return job["written"]
+
+    def on_message(self, data):
+        if not isinstance(data, dict) or type(data.get("id")) is not int:
+            return
+        identifier = data["id"]
+        try:
+            action = data["type"]
+            if action in ("recent", "read", "top"):
+                result = self._recent(data)
+            elif action == "current":
+                if self.exporting:
+                    raise ValueError("Orca exportiert die Platte bereits.")
+                folder = storage()
+                self.exporting = True
+                try:
+                    threading.Thread(target=self._export, args=(identifier, folder), daemon=True).start()
+                except Exception:
+                    self.exporting = False
+                    raise
+                return
+            elif action in ("begin", "chunk", "cancel"):
+                result = self._upload(data)
+            elif action == "finish":
+                job = self.pending
+                if not job or data.get("token") != job["token"] or job["written"] != job["size"]:
+                    raise ValueError("Die Datei wurde unvollständig an Orca übergeben.")
+                self.sending = True
+                try:
+                    threading.Thread(target=self._send, args=(identifier, job), daemon=True).start()
+                except Exception:
+                    self.sending = False
+                    raise
+                self.pending = None
+                return
+            else:
+                raise ValueError("Unbekannte Aktion.")
+            self.post_message({"id": identifier, "result": result})
+        except (OSError, ValueError, RuntimeError, KeyError) as error:
+            self.post_message({"id": identifier, "error": str(error)})
+
+    def _export(self, identifier, folder):
+        try:
+            instance = current_mcp()
+            reply = {"result": export_current_plate(folder, instance) if instance else None}
+        except (OSError, ValueError, KeyError, http.client.HTTPException, zipfile.BadZipFile) as error:
+            reply = {"error": str(error)}
+        finally:
+            self.exporting = False
+        self.post_message({"id": identifier, **reply})
+
+    def _send(self, identifier, job):
+        try:
+            reply = {"result": printer_upload(job["path"], job["name"], job["printer"])}
+        except (OSError, ValueError, http.client.HTTPException) as error:
+            reply = {"error": str(error)}
+        finally:
+            self.sending = False
+            try:
+                job["path"].unlink(missing_ok=True)
+            except OSError:
+                pass
+        self.post_message({"id": identifier, **reply})
+
+
+@orca.plugin
+class KobraFixer(orca.base):
+    def register_capabilities(self):
+        orca.register_capability(KobraPage)
+        orca.register_capability(KobraExport)
+        orca.request_permissions(threading=True)
