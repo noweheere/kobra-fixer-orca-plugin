@@ -9,7 +9,7 @@ Ein Orca-Plugin mit eigenem Tab für den **Anycubic Kobra 3 Max mit Rinkhals**. 
 3. Die Python-Datei wählen und **Kobra 3 Max Fixer Tab** aktivieren. Wenn der Tab unter den weiteren Plugin-Tabs liegt, den Überlauf öffnen.
 4. Eine Platte mit dem Kobra-3-Max-Profil slicen. In **OrcaMCP** unter **Kobra-Fixer → Geslicte Platte aus Orca wählen** die aktuell ausgewählte Platte übernehmen. Dafür muss die lokale MCP-Schnittstelle der laufenden OrcaMCP-Instanz erreichbar sein.
 5. In **Standard-OrcaSlicer** den G-Code normal exportieren und im Tab über **Oder vorhandenen G-Code öffnen** wählen. Optional kann der Prozess unter **Others → Slicing Pipeline Plugin** die Fähigkeit **Kobra-Export an Fixer übergeben** verwenden. Nach einem normalen Dateiexport übernimmt die Schaltfläche im Tab dann die zuletzt erfasste Kopie.
-6. Prüfbericht ansehen und **Datei fixen** wählen. Für den direkten Upload die private IPv4-Adresse von Rinkhals angeben, **In den Druckerspeicher hochladen** und **Upload bestätigen** wählen.
+6. Prüfbericht ansehen und **Datei fixen** wählen. Der Tab übernimmt die Rinkhals-Adresse aus dem aktiven Kobra-3-Max-Druckerprofil. Falls dort keine passende Adresse hinterlegt ist, die private IPv4-Adresse manuell eintragen. Danach **In den Druckerspeicher hochladen** und **Upload bestätigen** wählen.
 
 Die direkte Plattenübernahme setzt OrcaMCP mit identifizierbaren lokalen Instanzen voraus. Geprüfte OrcaMCP-Version unter Windows: **2.6.0.3-dev**. Für Standard-OrcaSlicer ist ein Build mit Python-Plugins und der [Pages-API](https://github.com/OrcaSlicer/OrcaSlicer/wiki/pages) nötig. Der manuelle Dateipfad ist dafür vorgesehen. macOS und Linux wurden für diesen Stand nicht end-to-end geprüft.
 

@@ -49,7 +49,11 @@
 <h2 id="uploadTitle">An den Drucker senden</h2>
 <p>Der Upload speichert die G-Code-Datei auf Rinkhals. Druckstart erfolgt am Drucker. ACE-Begleitdateien sind im ZIP verfügbar.</p>
 <label for="printerHost">Rinkhals-Adresse (private IPv4)</label>
-<input id="printerHost" type="text" inputmode="decimal" autocomplete="off" placeholder="z. B. 192.168.1.50">
+<div class="actions">
+<input id="printerHost" type="text" inputmode="decimal" autocomplete="off" placeholder="z. B. 192.168.1.50" aria-describedby="printerDetection">
+<button id="detectPrinter" type="button">Aus Orca übernehmen</button>
+</div>
+<output id="printerDetection" aria-live="polite"></output>
 <div class="actions"><button id="upload" class="primary" disabled>In den Druckerspeicher hochladen</button></div>
 <div id="uploadConfirm" hidden>
 <p id="uploadPrompt"></p>
@@ -551,8 +555,10 @@ async function pngPayload(blob) {
   const embedded = typeof window.orca?.postMessage === 'function';
   const maxUpload = 4 * 1024 ** 3 - 1;
   const host = get('printerHost'), uploadConfirm = get('uploadConfirm');
-  try { host.value = localStorage.getItem('kobra-fixer-printer') || ''; }
-  catch { host.value = ''; }
+  const detectionStatus = get('printerDetection'), detectButton = get('detectPrinter');
+  let savedHost = '', manualHost = false, lookup;
+  try { savedHost = localStorage.getItem('kobra-fixer-printer') || ''; } catch {}
+  host.value = savedHost;
   let bridgeSequence = 0;
   const replies = new Map();
   if (embedded) window.orca.onMessage(message => {
@@ -612,10 +618,42 @@ async function pngPayload(blob) {
     upload.disabled = !(embedded && ready && result.blob.size <= maxUpload && !inspected?.aceMarker && !result.sidecars.has('.acm') && !sending);
   }
   if (!embedded) uploadStatus.textContent = 'Der Drucker-Upload steht im Orca-Tab zur Verfügung.';
+  async function detectHost(force = false) {
+    if (!embedded || sending || confirmation || (manualHost && !force)) return;
+    if (force) manualHost = false;
+    if (!lookup) {
+      detectionStatus.textContent = 'Druckeradresse wird aus Orca gelesen …';
+      lookup = orcaRequest('printer', {}, 4000).then(printer => {
+        if (manualHost) return;
+        host.value = printer?.address || savedHost;
+        detectionStatus.textContent = printer
+          ? `Automatisch aus Orca übernommen · ${printer.preset}`
+          : savedHost ? 'Gespeicherte manuelle Adresse · Kein passender Drucker in Orca erkannt.'
+            : 'Kein passender Drucker in Orca erkannt. Gib die Rinkhals-Adresse ein.';
+      }).catch(() => {
+        if (manualHost) return;
+        host.value = savedHost;
+        detectionStatus.textContent = 'Druckeradresse aus Orca nicht verfügbar. Manuelle Eingabe möglich.';
+      }).finally(() => { lookup = null; });
+    }
+    await lookup;
+  }
+  detectButton.disabled = !embedded;
+  detectButton.onclick = () => detectHost(true);
+  if (embedded) {
+    window.addEventListener('focus', () => void detectHost());
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) void detectHost();
+    });
+    void detectHost();
+  }
   host.oninput = () => {
+    manualHost = true;
+    savedHost = host.value.trim();
     confirmation = null;
     uploadConfirm.hidden = true;
-    try { localStorage.setItem('kobra-fixer-printer', host.value.trim()); } catch {}
+    detectionStatus.textContent = savedHost ? 'Adresse manuell eingegeben.' : '';
+    try { localStorage.setItem('kobra-fixer-printer', savedHost); } catch {}
   };
 
   function download(blob, name) {
@@ -811,8 +849,10 @@ async function pngPayload(blob) {
     } catch (error) { get('zipStatus').textContent = error.message; }
     finally { packing = false; refresh(); }
   };
-  upload.onclick = () => {
-    if (upload.disabled) return;
+  upload.onclick = async () => {
+    if (upload.disabled || confirmation) return;
+    await detectHost();
+    if (upload.disabled || confirmation) return;
     const printer = host.value.trim();
     if (!printer) { uploadStatus.textContent = 'Gib die Rinkhals-Adresse ein.'; return; }
     confirmation = {job:result, printer};

@@ -6,7 +6,7 @@
 # name = "Kobra 3 Max Fixer Tab"
 # description = "Prüft Kobra-3-Max-G-Code und sendet korrigierte Kopien an Rinkhals."
 # author = "noweheere"
-# version = "0.2.0"
+# version = "0.2.1"
 # ///
 
 import base64
@@ -20,7 +20,7 @@ import threading
 import uuid
 import zipfile
 from pathlib import Path
-from urllib.parse import quote
+from urllib.parse import quote, urlsplit
 
 import orca
 
@@ -53,6 +53,27 @@ def printer_address(value):
     if not private:
         raise ValueError("Für den Upload ist eine private LAN-Adresse erforderlich.")
     return str(address)
+
+
+def detected_printer():
+    try:
+        bundle = orca.host.preset_bundle()
+        preset = bundle.current_printer_preset()
+        if preset.config_value("printer_model") != "Anycubic Kobra 3 Max":
+            return None
+        if preset.config_value("host_type") not in (None, "", "moonraker", "octoprint"):
+            return None
+        value = (preset.config_value("print_host") or "").strip()
+        address = urlsplit(value if "://" in value else "http://" + value)
+        if (
+            address.scheme != "http" or address.port not in (None, 80)
+            or address.username is not None or address.password is not None
+            or address.path not in ("", "/") or address.query or address.fragment
+        ):
+            return None
+        return {"address": printer_address(address.hostname), "preset": preset.name}
+    except (AttributeError, RuntimeError, ValueError):
+        return None
 
 
 def printer_upload(path, filename, host):
@@ -308,7 +329,9 @@ class KobraPage(orca.pages.PagesPluginCapabilityBase):
         identifier = data["id"]
         try:
             action = data["type"]
-            if action in ("recent", "read", "top"):
+            if action == "printer":
+                result = detected_printer()
+            elif action in ("recent", "read", "top"):
                 result = self._recent(data)
             elif action == "current":
                 if self.exporting:

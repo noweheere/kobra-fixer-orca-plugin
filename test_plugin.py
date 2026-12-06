@@ -67,6 +67,10 @@ with tempfile.TemporaryDirectory() as temporary, HTTPServer(("127.0.0.1", 0), Ha
                                               failure=lambda _, msg: ("error", msg)),
         PluginResult=types.SimpleNamespace(RecoverableError=1),
     )
+    config = {"printer_model": "Anycubic Kobra 3 Max", "host_type": "moonraker",
+              "print_host": "http://192.168.10.44/"}
+    preset = types.SimpleNamespace(name="Kobra 3 Max - Rinkhals", config_value=config.get)
+    app.host.preset_bundle = lambda: types.SimpleNamespace(current_printer_preset=lambda: preset)
     sys.modules["orca"] = app
     module = types.ModuleType("kobra_fixer_test")
     exec(compile((ROOT / "kobra-fixer-orca.py").read_text(encoding="utf-8"), "plugin", "exec"), module.__dict__)
@@ -93,6 +97,15 @@ with tempfile.TemporaryDirectory() as temporary, HTTPServer(("127.0.0.1", 0), Ha
         assert received.wait(5)
         return replies[identifier]
 
+    assert call(11, "printer")["result"] == {"address": "192.168.10.44", "preset": preset.name}
+    for invalid in ("", "https://192.168.10.44", "http://192.168.10.44:7125",
+                    "http://user:pass@192.168.10.44", "http://192.168.10.44/foo", "8.8.8.8"):
+        config["print_host"] = invalid
+        assert call(12, "printer")["result"] is None
+    config["print_host"] = "192.168.10.44:80"
+    assert call(13, "printer")["result"]["address"] == "192.168.10.44"
+    config["printer_model"] = "Anycubic Kobra S1"
+    assert call(14, "printer")["result"] is None
     with patch.object(module.http.client, "HTTPConnection", local_http):
         info = call(1, "current")["result"]
         assert info["plate"] == 3 and info["name"] == "Smoke-Platte-3.gcode"
