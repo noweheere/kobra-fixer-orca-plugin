@@ -47,3 +47,6 @@ main .actions { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem
 main .actions button { margin: 0; }
 main .findings { border-left: .25rem solid var(--accent); background: #f3f8f8; padding: .65rem .8rem; margin: .8rem 0; border-radius: .25rem; }
 main [hidden] { display: none !important; }
+
+main progress { width: min(100%, 28rem); height: .75rem; accent-color: var(--accent); margin: .4rem 0; }
+main select { font: inherit; color: var(--ink) !important; background: var(--paper) !important; border: 1px solid var(--line); border-radius: .4rem; padding: .35rem; }

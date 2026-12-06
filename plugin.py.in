@@ -4,9 +4,9 @@
 #
 # [tool.orcaslicer.plugin]
 # name = "Kobra 3 Max Fixer Tab"
-# description = "Prüft Kobra-3-Max-G-Code und sendet korrigierte Kopien an Rinkhals."
+# description = "Prüft Kobra-3-Max-G-Code und überträgt korrigierte Kopien per LAN."
 # author = "noweheere"
-# version = "0.2.1"
+# version = "0.3.0"
 # ///
 
 import base64
@@ -42,7 +42,7 @@ def checked_name(name):
 
 def printer_address(value):
     if not isinstance(value, str):
-        raise ValueError("Gib die lokale IPv4-Adresse von Rinkhals ein.")
+        raise ValueError("Gib die lokale IPv4-Adresse des Druckers ein.")
     try:
         address = ipaddress.IPv4Address(value)
     except ipaddress.AddressValueError as exc:
@@ -61,12 +61,10 @@ def detected_printer():
         preset = bundle.current_printer_preset()
         if preset.config_value("printer_model") != "Anycubic Kobra 3 Max":
             return None
-        if preset.config_value("host_type") not in (None, "", "moonraker", "octoprint"):
-            return None
         value = (preset.config_value("print_host") or "").strip()
         address = urlsplit(value if "://" in value else "http://" + value)
         if (
-            address.scheme != "http" or address.port not in (None, 80)
+            address.scheme != "http" or address.port not in (None, 80, 18910)
             or address.username is not None or address.password is not None
             or address.path not in ("", "/") or address.query or address.fragment
         ):
@@ -76,32 +74,105 @@ def detected_printer():
         return None
 
 
-def printer_upload(path, filename, host):
-    # The target name is unique even if the request times out after Moonraker accepted it.
+def read_printer_json(host, port, path):
+    connection = http.client.HTTPConnection(host, port, timeout=2.5)
+    try:
+        connection.request("GET", path)
+        response = connection.getresponse()
+        if response.status != 200:
+            return {}
+        value = json.loads(response.read(256 * 1024))
+        return value if isinstance(value, dict) else {}
+    except (OSError, ValueError, http.client.HTTPException):
+        return {}
+    finally:
+        connection.close()
+
+
+def printer_transport(host):
+    moonraker = read_printer_json(host, 80, "/server/info").get("result")
+    if isinstance(moonraker, dict) and isinstance(moonraker.get("moonraker_version"), str):
+        return "moonraker", None
+
+    info = read_printer_json(host, 18910, "/info")
+    if str(info.get("modelId")) != "20026":
+        return "unknown", None
+    if str(info.get("ctrlType", "")).lower() == "cloud":
+        return "stock_offline", None
+    # Use the printer-issued upload URL, only on the already selected host. The signed
+    # query is never returned to the WebView, logged, saved, or sent to another host.
+    advertised = info.get("fileUploadurl")
+    if isinstance(advertised, str):
+        url = urlsplit(advertised)
+        if (url.scheme, url.hostname, url.port, url.path) == ("http", host, 18910, "/gcode_upload") and (
+            url.username is None and url.password is None and not url.fragment
+            and re.fullmatch(r"s=[a-zA-Z0-9._~+%=-]+", url.query)
+        ):
+            return "stock", url.path + "?" + url.query
+    return "stock_offline", None
+
+
+def printer_upload(path, filename, host, expected, progress):
+    progress("detect", None)
+    mode, endpoint = printer_transport(host)
+    if mode != expected:
+        raise OSError("Der erkannte Drucker oder Übertragungsweg hat sich geändert. Bitte Verbindung erneut prüfen.")
     stem = re.sub(r"[^a-zA-Z0-9_.-]", "_", filename[:-6]).lstrip(".")[:90] or "kobra"
     remote = f"{stem}-{uuid.uuid4().hex[:8]}.gcode"
     boundary = uuid.uuid4().hex
-    start = (
-        f'--{boundary}\r\nContent-Disposition: form-data; name="root"\r\n\r\ngcodes\r\n'
-        f'--{boundary}\r\nContent-Disposition: form-data; name="print"\r\n\r\nfalse\r\n'
-        f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{remote}"\r\n'
-        'Content-Type: application/octet-stream\r\n\r\n'
-    ).encode("ascii")
-    end = f"\r\n--{boundary}--\r\n".encode("ascii")
     size = path.stat().st_size
-    connection = http.client.HTTPConnection(host, timeout=180)
+    if mode == "moonraker":
+        port, endpoint, field = 80, "/server/files/upload", "file"
+        fields = {"root": "gcodes", "print": "false"}
+    else:
+        port, field = 18910, "gcode"
+        fields = {"filename": remote}
+    start = "".join(
+        f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'
+        for key, value in fields.items()
+    ) + (
+        f'--{boundary}\r\nContent-Disposition: form-data; name="{field}"; filename="{remote}"\r\n'
+        'Content-Type: application/octet-stream\r\n\r\n'
+    )
+    start = start.encode("ascii")
+    end = f"\r\n--{boundary}--\r\n".encode("ascii")
+    connection = http.client.HTTPConnection(host, port, timeout=180)
     try:
-        connection.putrequest("POST", "/server/files/upload")
+        connection.putrequest("POST", endpoint)
         connection.putheader("Content-Type", f"multipart/form-data; boundary={boundary}")
         connection.putheader("Content-Length", str(len(start) + size + len(end)))
+        if mode == "stock":
+            connection.putheader("X-File-Length", str(size))
         connection.endheaders()
         connection.send(start)
+        sent, last_percent = 0, -1
         with path.open("rb") as stream:
             for chunk in iter(lambda: stream.read(CHUNK), b""):
                 connection.send(chunk)
+                sent += len(chunk)
+                percent = sent * 100 // size
+                if percent != last_percent:
+                    progress("transfer", percent)
+                    last_percent = percent
         connection.send(end)
+        progress("response", None)
         response = connection.getresponse()
         payload = response.read(1024 * 1024)
+        if mode == "stock":
+            if response.status != 200:
+                raise OSError(f"Anycubic LAN: HTTP {response.status}. Prüfe LAN-Modus und Dateiliste.")
+            try:
+                reply = json.loads(payload)
+            except ValueError:
+                reply = None
+                if payload.strip().lower() not in (b"", b"ok", b"success"):
+                    raise OSError("Der Drucker hat keine eindeutige Upload-Antwort geliefert.") from None
+            if reply is not None and not (
+                isinstance(reply, dict) and (str(reply.get("code")) == "200" or reply.get("success") is True)
+            ):
+                raise OSError("Anycubic LAN hat den Upload nicht bestätigt. Prüfe die Dateiliste.")
+            return {"name": remote, "mode": mode}
+
         if response.status != 201:
             raise OSError(f"Moonraker meldet HTTP {response.status}.")
         data = json.loads(payload)
@@ -114,12 +185,15 @@ def printer_upload(path, filename, host):
             or data.get("print_queued") is not False
         ):
             raise OSError("Upload nicht eindeutig bestätigt. Bitte Dateiliste und Druckstatus prüfen.")
+        progress("verify", None)
         connection.request("GET", f"/server/files/metadata?filename={quote(remote)}")
         response = connection.getresponse()
         metadata = json.loads(response.read(1024 * 1024)).get("result", {})
         if response.status != 200 or metadata.get("filename") != remote or metadata.get("size") != size:
             raise OSError("Die Datei konnte am Drucker nicht eindeutig bestätigt werden.")
-        return {"name": remote}
+        return {"name": remote, "mode": mode}
+    except http.client.HTTPException:
+        raise OSError("Die Druckerverbindung endete vor der Upload-Bestätigung.") from None
     finally:
         connection.close()
 
@@ -300,10 +374,13 @@ class KobraPage(orca.pages.PagesPluginCapabilityBase):
                 raise ValueError("Ungültige Upload-Größe.")
             name = checked_name(data.get("name"))
             printer = printer_address(data.get("printer"))
+            mode = data.get("mode")
+            if mode not in ("moonraker", "stock"):
+                raise ValueError("Der Übertragungsweg muss zuerst automatisch geprüft werden.")
             token = uuid.uuid4().hex
             path = storage() / f"send-{token}.part"
             path.touch(exist_ok=False)
-            self.pending = {"name": name, "size": size, "path": path, "token": token, "written": 0, "printer": printer}
+            self.pending = {"name": name, "size": size, "path": path, "token": token, "written": 0, "printer": printer, "mode": mode}
             return token
         job = self.pending
         if not job or data.get("token") != job["token"]:
@@ -331,6 +408,10 @@ class KobraPage(orca.pages.PagesPluginCapabilityBase):
             action = data["type"]
             if action == "printer":
                 result = detected_printer()
+            elif action == "probe":
+                host = printer_address(data.get("printer"))
+                threading.Thread(target=self._probe, args=(identifier, host), daemon=True).start()
+                return
             elif action in ("recent", "read", "top"):
                 result = self._recent(data)
             elif action == "current":
@@ -374,9 +455,19 @@ class KobraPage(orca.pages.PagesPluginCapabilityBase):
             self.exporting = False
         self.post_message({"id": identifier, **reply})
 
+    def _probe(self, identifier, host):
+        try:
+            mode, _ = printer_transport(host)
+            self.post_message({"id": identifier, "result": mode})
+        except (OSError, ValueError):
+            self.post_message({"id": identifier, "error": "Druckerantwort konnte nicht geprüft werden."})
+
     def _send(self, identifier, job):
         try:
-            reply = {"result": printer_upload(job["path"], job["name"], job["printer"])}
+            def report(stage, percent):
+                self.post_message({"id": identifier, "progress": {"stage": stage, "percent": percent}})
+
+            reply = {"result": printer_upload(job["path"], job["name"], job["printer"], job["mode"], report)}
         except (OSError, ValueError, http.client.HTTPException) as error:
             reply = {"error": str(error)}
         finally:

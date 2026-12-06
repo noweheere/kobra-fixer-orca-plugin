@@ -17,6 +17,8 @@ GCODE = b"; HEADER_BLOCK_START\n; HEADER_BLOCK_END\nG1 X1\n"
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0dQAAAAASUVORK5CYII=")
 identity = {"pid": os.getpid(), "port": 13618, "instance_id": "test-instance", "project": {"name": "Smoke"}}
 uploads = {}
+stock_info = {"modelId": 20026, "ctrlType": "lan",
+              "fileUploadurl": "http://192.168.10.45:18910/gcode_upload?s=LAN-TEST"}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -30,6 +32,13 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(json.dumps(payload).encode())
 
     def do_GET(self):
+        if self.path == "/server/info":
+            self.send_json(200 if self.headers.get("X-Test-Host") == "192.168.10.44" else 404,
+                           {"result": {"moonraker_version": "test"}})
+            return
+        if self.path == "/info":
+            self.send_json(200, stock_info)
+            return
         if self.path == "/mcp":
             self.send_json(200, {"instance": identity})
             return
@@ -47,6 +56,15 @@ class Handler(BaseHTTPRequestHandler):
                 archive.writestr("Metadata/plate_3.gcode", GCODE)
                 archive.writestr("Metadata/top_3.png", PNG)
             self.send_json(200, {"result": {"content": [{"text": json.dumps({"status": "success"})}]}})
+            return
+        if urlsplit(self.path).path == "/gcode_upload":
+            assert parse_qs(urlsplit(self.path).query) == {"s": ["LAN-TEST"]}
+            assert self.headers["X-File-Length"] == str(len(GCODE))
+            assert b'name="filename"' in body and b'name="gcode"; filename=' in body and GCODE in body
+            assert b'name="print"' not in body
+            name = body.split(b'filename="', 1)[1].split(b'"', 1)[0].decode()
+            uploads[name] = len(GCODE)
+            self.send_json(200, {"code": 200})
             return
         assert self.path == "/server/files/upload"
         assert b'name="print"\r\n\r\nfalse' in body and GCODE in body
@@ -77,15 +95,27 @@ with tempfile.TemporaryDirectory() as temporary, HTTPServer(("127.0.0.1", 0), Ha
     real_http = module.http.client.HTTPConnection
     threading.Thread(target=server.serve_forever, daemon=True).start()
 
-    def local_http(host, port=None, **options):
-        assert (host, port) in {("127.0.0.1", 13618), ("192.168.10.44", None)}
-        return real_http("127.0.0.1", server.server_port, **options)
+    class LocalConnection(real_http):
+        def __init__(self, host, port=None, **options):
+            assert (host, port) in {
+                ("127.0.0.1", 13618), ("192.168.10.44", 80),
+                ("192.168.10.45", 80), ("192.168.10.45", 18910),
+            }
+            super().__init__("127.0.0.1", server.server_port, **options)
+            self.test_host = host
+
+        def request(self, method, url, body=None, headers=None, **options):
+            return super().request(method, url, body, {**(headers or {}), "X-Test-Host": self.test_host}, **options)
 
     replies = {}
+    progress = []
     received = threading.Event()
     page = module.KobraPage()
 
     def reply(message):
+        if "progress" in message:
+            progress.append(message["progress"])
+            return
         replies[message["id"]] = message
         received.set()
 
@@ -106,17 +136,34 @@ with tempfile.TemporaryDirectory() as temporary, HTTPServer(("127.0.0.1", 0), Ha
     assert call(13, "printer")["result"]["address"] == "192.168.10.44"
     config["printer_model"] = "Anycubic Kobra S1"
     assert call(14, "printer")["result"] is None
-    with patch.object(module.http.client, "HTTPConnection", local_http):
+    with patch.object(module.http.client, "HTTPConnection", LocalConnection):
         info = call(1, "current")["result"]
         assert info["plate"] == 3 and info["name"] == "Smoke-Platte-3.gcode"
         assert base64.b64decode(call(2, "read", revision=info["revision"], offset=0)["result"]) == GCODE
         assert base64.b64decode(call(3, "top", revision=info["revision"])["result"]) == PNG
         assert "error" in call(4, "read", revision="stale", offset=0)
         assert "error" in call(5, "begin", name="probe.gcode", size=len(GCODE), printer="8.8.8.8")
-        token = call(6, "begin", name="probe.gcode", size=len(GCODE), printer="192.168.10.44")["result"]
+        token = call(6, "begin", name="probe.gcode", size=len(GCODE), printer="192.168.10.44", mode="moonraker")["result"]
         assert "error" in call(7, "finish", token=token)
         assert call(8, "chunk", token=token, bytes=base64.b64encode(GCODE).decode())["result"] == len(GCODE)
         assert call(9, "finish", token=token)["result"]["name"] in uploads
+        assert [event["stage"] for event in progress] == ["detect", "transfer", "response", "verify"]
+        assert call(15, "probe", printer="192.168.10.44")["result"] == "moonraker"
+        stock_probe = call(16, "probe", printer="192.168.10.45")
+        assert stock_probe["result"] == "stock" and "LAN-TEST" not in repr(stock_probe)
+        progress.clear()
+        token = call(17, "begin", name="probe.gcode", size=len(GCODE), printer="192.168.10.45", mode="stock")["result"]
+        call(18, "chunk", token=token, bytes=base64.b64encode(GCODE).decode())
+        stock = call(19, "finish", token=token)["result"]
+        assert stock["mode"] == "stock" and stock["name"] in uploads
+        assert [event["stage"] for event in progress] == ["detect", "transfer", "response"]
+        stock_info["fileUploadurl"] = "http://192.168.10.99:18910/gcode_upload?s=LAN-TEST"
+        assert call(20, "probe", printer="192.168.10.45")["result"] == "stock_offline"
+        stock_info["fileUploadurl"] = "http://192.168.10.45:18910/gcode_upload?s=LAN-TEST"
+        stock_info["ctrlType"] = "cloud"
+        assert call(21, "probe", printer="192.168.10.45")["result"] == "stock_offline"
+        stock_info["modelId"] = 20025
+        assert call(22, "probe", printer="192.168.10.45")["result"] == "unknown"
         assert not list(folder.glob("send-*.part"))
     original = folder / "original.gcode"
     original.write_bytes(GCODE)
@@ -127,4 +174,4 @@ with tempfile.TemporaryDirectory() as temporary, HTTPServer(("127.0.0.1", 0), Ha
     assert hashlib.sha256(original.read_bytes()).digest() == hashlib.sha256(GCODE).digest()
     assert len(list(folder.glob("*.gcode"))) == 2  # manual export and its snapshot
     server.shutdown()
-print("Python: OrcaMCP-Export, Draufsicht, Dateihook, LAN-Validierung und Moonraker-Upload geprüft.")
+print("Python: OrcaMCP-Export, Draufsicht, Dateihook, LAN-Validierung, Moonraker- und Anycubic-LAN-Upload geprüft.")

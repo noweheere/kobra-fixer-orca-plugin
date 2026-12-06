@@ -10,15 +10,17 @@
 <main>
 <header>
 <h1>Kobra-Fixer</h1>
-<p>G-Code für den Anycubic Kobra 3 Max mit Rinkhals prüfen, reparieren und in den Druckerspeicher übertragen.</p>
+<p>G-Code für den Anycubic Kobra 3 Max prüfen, reparieren und in den Druckerspeicher übertragen.</p>
 </header>
 <section aria-labelledby="jobTitle">
 <h2 id="jobTitle">Druckdatei prüfen</h2>
 <div class="actions"><button id="recentExport" type="button" class="primary">Geslicte Platte aus Orca wählen</button></div>
 <output id="recentState" aria-live="polite"></output>
+<progress id="recentProgress" max="100" aria-label="Orca-Übernahme" hidden></progress>
 <p><label for="file">Oder vorhandenen G-Code öffnen</label></p>
 <input id="file" type="file" accept=".gcode">
 <output id="status" aria-live="polite">Wähle die geslicte Platte oder eine Datei.</output>
+<progress id="scanProgress" max="100" aria-label="Dateiprüfung" hidden></progress>
 <figure id="filePreview" hidden><img id="filePreviewImage" alt="Druckvorschau"><figcaption id="filePreviewCaption"></figcaption></figure>
 <div id="report" class="findings" hidden>
 <h2 id="reportTitle">Prüfergebnis</h2>
@@ -31,6 +33,7 @@
 <button id="saveZip" disabled>G-Code und Begleitdateien als ZIP</button>
 </div>
 <output id="zipStatus" aria-live="polite"></output>
+<progress id="zipProgress" max="100" aria-label="ZIP-Erstellung" hidden></progress>
 <details><summary>Orca-Paket, Vorschau und ACE</summary>
 <fieldset id="accessories" disabled>
 <label for="preview">Druckvorschau (optional)</label><input id="preview" type="file" accept="image/*">
@@ -47,19 +50,26 @@
 </section>
 <section aria-labelledby="uploadTitle">
 <h2 id="uploadTitle">An den Drucker senden</h2>
-<p>Der Upload speichert die G-Code-Datei auf Rinkhals. Druckstart erfolgt am Drucker. ACE-Begleitdateien sind im ZIP verfügbar.</p>
-<label for="printerHost">Rinkhals-Adresse (private IPv4)</label>
+<p>Der Fixer erkennt Moonraker oder Anycubic LAN am gewählten Drucker. Ein Upload speichert die Datei. Druckstart erfolgt separat am Drucker.</p>
+<label for="printerHost">Druckeradresse (private IPv4)</label>
 <div class="actions">
 <input id="printerHost" type="text" inputmode="decimal" autocomplete="off" placeholder="z. B. 192.168.1.50" aria-describedby="printerDetection">
 <button id="detectPrinter" type="button">Aus Orca übernehmen</button>
 </div>
 <output id="printerDetection" aria-live="polite"></output>
+<label for="firmwareMode">Reparaturmodus</label>
+<select id="firmwareMode">
+<option value="auto" selected>Automatisch</option>
+<option value="stock">Original-Firmware</option>
+<option value="moonraker">Rinkhals / Moonraker</option>
+</select>
 <div class="actions"><button id="upload" class="primary" disabled>In den Druckerspeicher hochladen</button></div>
 <div id="uploadConfirm" hidden>
 <p id="uploadPrompt"></p>
 <div class="actions"><button id="uploadYes" class="primary">Upload bestätigen</button><button id="uploadNo">Abbrechen</button></div>
 </div>
 <output id="uploadStatus" aria-live="polite"></output>
+<progress id="uploadProgress" max="100" aria-label="Drucker-Upload" hidden></progress>
 </section>
 </main>
 <script id="filter">
@@ -87,7 +97,7 @@ async function* fileLines(file) {
   if (pending.length) yield {bytes:pending, start:offset, end:offset + pending.length};
 }
 
-async function inspect(file, active = () => true) {
+async function inspect(file, active = () => true, update = () => {}) {
   if (!file.size || !/\.gcode$/i.test(file.name)) throw Error('Bitte eine exportierte .gcode-Datei wählen.');
   const signature = new Uint8Array(await file.slice(0, 3).arrayBuffer());
   if (signature[0] === 80 && signature[1] === 75) throw Error('3MF-/ZIP-Archive werden nicht unterstützt.');
@@ -99,6 +109,7 @@ async function inspect(file, active = () => true) {
   for await (const line of fileLines(file)) {
     if (++row % 100000 === 0) {
       if (!active()) throw Error('Prüfung abgebrochen.');
+      update(Math.floor(line.start * 100 / file.size));
       await new Promise(resolve => setTimeout(resolve, 0));
     }
     let prefix = line.start === 0 ? bom : 0;
@@ -182,6 +193,17 @@ async function inspect(file, active = () => true) {
 function assemble(data, options = {}) {
   const {file, fields, headerEnd, newline, tools} = data;
   const edits = [...data.edits], fixes = [], insertions = new Map(), missingHeader = [];
+  if (options.stockOnly) {
+    if (options.previewOnly) return {fixes};
+    const fragments = [];
+    let offset = 0;
+    for (const edit of edits) {
+      fragments.push(file.slice(offset, edit.start));
+      offset = edit.end;
+    }
+    fragments.push(file.slice(offset));
+    return {blob:edits.length ? new Blob(fragments) : file, fixes, sidecars:new Map(), changed:edits.length > 0};
+  }
   const records = key => fields.get(key) || [];
   const unique = key => records(key).length === 1 ? records(key)[0] : undefined;
   const withinHeader = key => records(key).filter(r => headerEnd && r.start < headerEnd.start);
@@ -406,7 +428,7 @@ function suggestedMapping(data) {
   }));
 }
 
-async function imageOptions(data, preview, top, archive) {
+async function imageOptions(data, preview, top, archive, stockOnly) {
   const standard = data.thumbnails.filter(image => !image.top).sort((a,b) => {
     const area = ({size}) => size.split('x').map(Number).reduce((x,y) => x*y);
     return area(b) - area(a);
@@ -414,6 +436,7 @@ async function imageOptions(data, preview, top, archive) {
   const builtIn = standard.find(image => image.size === '230x110') || standard[0];
   const builtInTop = data.thumbnails.find(image => image.top && image.size === '512x512');
   const previewSource = builtIn?.size === '230x110' ? embeddedImage(builtIn) : preview || (builtIn && embeddedImage(builtIn));
+  if (stockOnly) return {preview:previewSource && await renderPng(previewSource,230,110)};
   const automatic = !archive && !builtInTop && !top ? await outlinePreview(data) : null;
   const topSource = archive?.image || (builtInTop ? embeddedImage(builtInTop) : top || automatic);
   const [large, small, topImage] = await Promise.all([
@@ -431,7 +454,9 @@ const crcTable = Uint32Array.from({length:256}, (_, index) => {
   return bits >>> 0;
 });
 
-async function zipFiles(entries) {
+async function zipFiles(entries, update = () => {}) {
+  const size = entries.reduce((sum, [,blob]) => sum + blob.size, 0);
+  let processed = 0;
   const local = [], central = [];
   let offset = 0, centralSize = 0;
   for (const [name, blob] of entries) {
@@ -440,6 +465,8 @@ async function zipFiles(entries) {
     let crc = 0xffffffff;
     for await (const chunk of blob.stream()) {
       for (const byte of chunk) crc = (crc >>> 8) ^ crcTable[(crc ^ byte) & 255];
+      processed += chunk.length;
+      update(Math.floor(processed * 100 / size));
     }
     crc = (crc ^ 0xffffffff) >>> 0;
     const header = new Uint8Array(30 + path.length), directory = new Uint8Array(46 + path.length);
@@ -556,7 +583,29 @@ async function pngPayload(blob) {
   const maxUpload = 4 * 1024 ** 3 - 1;
   const host = get('printerHost'), uploadConfirm = get('uploadConfirm');
   const detectionStatus = get('printerDetection'), detectButton = get('detectPrinter');
-  let savedHost = '', manualHost = false, lookup;
+  const firmware = get('firmwareMode');
+  const uploadProgress = get('uploadProgress');
+  let savedHost = '', manualHost = false, lookup, networkMode = 'unknown', probeTicket = 0;
+  let progressLabel = '';
+  let progressValue;
+
+  function updateProgress(widget, percent) {
+    widget.hidden = false;
+    if (percent == null) widget.removeAttribute('value');
+    else widget.value = percent;
+  }
+  function showUploadProgress(label, percent) {
+    if (label === progressLabel && percent === progressValue) return;
+    progressLabel = label;
+    progressValue = percent;
+    updateProgress(uploadProgress, percent);
+    uploadStatus.textContent = percent == null ? label + ' …' : `${label} · ${percent} %`;
+  }
+
+  function fixMode() {
+    return firmware.value === 'moonraker' || firmware.value === 'auto' && networkMode === 'moonraker'
+      ? 'moonraker' : 'stock';
+  }
   try { savedHost = localStorage.getItem('kobra-fixer-printer') || ''; } catch {}
   host.value = savedHost;
   let bridgeSequence = 0;
@@ -564,32 +613,39 @@ async function pngPayload(blob) {
   if (embedded) window.orca.onMessage(message => {
     const reply = replies.get(message?.id);
     if (!reply) return;
+    if (message.progress) { reply.progress?.(message.progress); return; }
     replies.delete(message.id);
     clearTimeout(reply.timer);
     if (message.error) reply.reject(Error(message.error));
     else reply.resolve(message.result);
   });
-  function orcaRequest(type, fields = {}, timeout = 30000) {
+  function orcaRequest(type, fields = {}, timeout = 30000, progress) {
     const id = ++bridgeSequence;
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         replies.delete(id);
         reject(Error('Orca hat nicht geantwortet.'));
       }, timeout);
-      replies.set(id, {resolve, reject, timer});
+      replies.set(id, {resolve, reject, timer, progress});
       window.orca.postMessage({id, type, ...fields});
     });
   }
-  async function sendWithOrca(job, printer) {
-    const token = await orcaRequest('begin', {name:job.name, size:job.blob.size, printer});
+  async function sendWithOrca(job, printer, mode) {
+    const token = await orcaRequest('begin', {name:job.name, size:job.blob.size, printer, mode});
     try {
+      showUploadProgress('Orca übernimmt die Datei', 0);
       for (let offset = 0; offset < job.blob.size; offset += 512 * 1024) {
         const slice = job.blob.slice(offset, offset + 512 * 1024);
         const {base64} = await pngPayload(slice);
         const count = await orcaRequest('chunk', {token, bytes:base64});
         if (count !== offset + slice.size) throw Error('Orca hat den Dateiabschnitt nicht bestätigt.');
+        showUploadProgress('Orca übernimmt die Datei', Math.floor(count * 100 / job.blob.size));
       }
-      return await orcaRequest('finish', {token}, 600000);
+      return await orcaRequest('finish', {token}, 600000, ({stage, percent}) => {
+        const labels = {detect:'Verbindung und Firmware werden geprüft', transfer:'Datei wird an den Drucker übertragen',
+          response:'Warte auf die Antwort des Druckers', verify:'Dateiname und Größe werden bei Moonraker geprüft'};
+        showUploadProgress(labels[stage] || 'Upload läuft', percent);
+      });
     } catch (error) {
       void orcaRequest('cancel', {token}).catch(() => {});
       throw error;
@@ -615,7 +671,7 @@ async function pngPayload(blob) {
     fix.disabled = !(plan && !result && !sending);
     save.disabled = !ready;
     saveZip.disabled = !(ready && result.sidecars.size && !packing);
-    upload.disabled = !(embedded && ready && result.blob.size <= maxUpload && !inspected?.aceMarker && !result.sidecars.has('.acm') && !sending);
+    upload.disabled = !(embedded && ready && ['moonraker','stock'].includes(networkMode) && result.mode === networkMode && result.blob.size <= maxUpload && !inspected?.aceMarker && !result.sidecars.has('.acm') && !sending);
   }
   if (!embedded) uploadStatus.textContent = 'Der Drucker-Upload steht im Orca-Tab zur Verfügung.';
   async function detectHost(force = false) {
@@ -623,21 +679,46 @@ async function pngPayload(blob) {
     if (force) manualHost = false;
     if (!lookup) {
       detectionStatus.textContent = 'Druckeradresse wird aus Orca gelesen …';
-      lookup = orcaRequest('printer', {}, 4000).then(printer => {
+      lookup = orcaRequest('printer', {}, 4000).then(async printer => {
         if (manualHost) return;
         host.value = printer?.address || savedHost;
-        detectionStatus.textContent = printer
-          ? `Automatisch aus Orca übernommen · ${printer.preset}`
-          : savedHost ? 'Gespeicherte manuelle Adresse · Kein passender Drucker in Orca erkannt.'
-            : 'Kein passender Drucker in Orca erkannt. Gib die Rinkhals-Adresse ein.';
+        await probeHost(printer ? `Orca-Profil: ${printer.preset}` : 'Manuelle Druckeradresse');
       }).catch(() => {
         if (manualHost) return;
         host.value = savedHost;
-        detectionStatus.textContent = 'Druckeradresse aus Orca nicht verfügbar. Manuelle Eingabe möglich.';
+        void probeHost('Manuelle Druckeradresse');
       }).finally(() => { lookup = null; });
     }
     await lookup;
   }
+  async function probeHost(source) {
+    const current = ++probeTicket, address = host.value.trim(), previous = fixMode();
+    const updateMode = async mode => {
+      networkMode = mode;
+      if (previous !== fixMode() && inspected) await build();
+      refresh();
+    };
+    if (!embedded || !address) {
+      detectionStatus.textContent = 'Keine Druckeradresse hinterlegt. Eine Datei für USB lässt sich trotzdem speichern.';
+      await updateMode('unknown');
+      return;
+    }
+    detectionStatus.textContent = `${source} · Verbindung wird geprüft …`;
+    let mode;
+    try { mode = await orcaRequest('probe', {printer:address}, 8500); }
+    catch { mode = 'unknown'; }
+    if (current !== probeTicket || address !== host.value.trim()) return;
+    const labels = {
+      moonraker:'Rinkhals / Moonraker erkannt.',
+      stock:'Kobra 3 Max mit Original-Firmware erkannt. Anycubic-LAN-Upload verfügbar.',
+      stock_offline:'Kobra 3 Max erkannt. LAN-Modus aktivieren oder die Datei per USB übertragen.',
+      unknown:'Kein unterstützter LAN-Dienst erreichbar. Die korrigierte Datei kann für USB gespeichert werden.'
+    };
+    detectionStatus.textContent = `${source} · ${labels[mode] || labels.unknown}`;
+    await updateMode(mode);
+  }
+  firmware.onchange = () => build();
+  host.onchange = () => probeHost('Manuelle Druckeradresse');
   detectButton.disabled = !embedded;
   detectButton.onclick = () => detectHost(true);
   if (embedded) {
@@ -649,6 +730,11 @@ async function pngPayload(blob) {
   }
   host.oninput = () => {
     manualHost = true;
+    ++probeTicket;
+    const previous = fixMode();
+    networkMode = 'unknown';
+    if (previous !== fixMode() && inspected) void build();
+    refresh();
     savedHost = host.value.trim();
     confirmation = null;
     uploadConfirm.hidden = true;
@@ -675,11 +761,13 @@ async function pngPayload(blob) {
     status.textContent = 'Mögliche Reparaturen werden ermittelt …';
     try {
       const requestedMapping = mappingText.value.trim();
-      const mapping = requestedMapping ? aceMapping(data, requestedMapping) : undefined;
+      const mode = fixMode();
+      const stockOnly = mode === 'stock';
+      const mapping = !stockOnly && requestedMapping ? aceMapping(data, requestedMapping) : undefined;
       const plateIndex = plate.valueAsNumber;
       if (!Number.isSafeInteger(plateIndex) || plateIndex < 1) throw Error('Eine gültige Plattennummer eingeben.');
       let archive, archiveMessage = '';
-      if (archiveFile.files[0]) {
+      if (!stockOnly && archiveFile.files[0]) {
         archiveStatus.textContent = 'Orca-Paket wird gelesen …';
         try {
           archive = await orcaTopFromArchive(archiveFile.files[0], plateIndex);
@@ -688,12 +776,12 @@ async function pngPayload(blob) {
           archiveMessage = error.message + ' Die übrigen Fixes bleiben verfügbar.';
         }
       }
-      const images = await imageOptions(data, preview.files[0], top.files[0] || capturedTop, archive);
+      const images = await imageOptions(data, preview.files[0], top.files[0] || capturedTop, archive, stockOnly);
       if (current !== revision) return;
       archiveStatus.textContent = archiveMessage;
       const embedded = data.thumbnails.some(image => !image.top);
       showFilePreview(images.preview?.blob, embedded ? 'Vorschaubild aus der G-Code-Datei' : 'Ausgewählte Druckvorschau');
-      const options = {...images, mapping, plate:plateIndex, archive:!!archive};
+      const options = {...images, mapping, plate:plateIndex, archive:!!archive, stockOnly, mode};
       const checked = assemble(data, {...options, previewOnly:true});
       plan = {checked, data, options};
       renderReport(plan, false);
@@ -706,7 +794,7 @@ async function pngPayload(blob) {
     }
   }
 
-  function renderReport({checked, data}, applied) {
+  function renderReport({checked, data, options}, applied) {
     reportTitle.textContent = applied ? 'Angewendete Fixes' : 'Prüfergebnis';
     changes.replaceChildren();
     rinkhalsChanges.replaceChildren();
@@ -727,7 +815,7 @@ async function pngPayload(blob) {
     }
     if (!data.removed.size) row('Keine inkompatiblen Metadaten erkannt.');
     for (const change of checked.fixes) row(change, rinkhalsChanges);
-    if (!checked.fixes.length) row('Keine Änderungen an den Rinkhals-Metadaten erforderlich.', rinkhalsChanges);
+    if (!checked.fixes.length) row(options.stockOnly ? 'Original-Firmware: nur inkompatible Kommentare werden entfernt.' : 'Keine Änderungen an den Rinkhals-Metadaten erforderlich.', rinkhalsChanges);
     report.hidden = false;
   }
 
@@ -736,15 +824,15 @@ async function pngPayload(blob) {
     const {data, options} = plan;
     try {
       const checked = assemble(data, options);
-      renderReport({checked, data}, true);
+      renderReport({checked, data, options}, true);
       const name = checked.changed && !/\.kobra-fixed\.gcode$/i.test(data.file.name)
         ? data.file.name.replace(/\.gcode$/i,'.kobra-fixed.gcode') : data.file.name;
-      result = {...checked, name};
+      result = {...checked, name, mode:options.mode};
       const notes = [checked.changed ? 'Korrigierte Kopie bereit.' : 'G-Code geprüft. Keine Änderungen nötig.'];
       if (result.sidecars.size) notes.push(`${result.sidecars.size} Begleitdatei(en) im ZIP verfügbar.`);
       if (options.archive) notes.push(`Orca-Original für Platte ${options.plate} verwendet.`);
       if (options.schematic) notes.push('Draufsicht aus den Objektumrissen erzeugt.');
-      if (data.objects.size > 1 && !options.top) notes.push('Für die Objektvorschau am Display wird eine Draufsicht benötigt.');
+      if (!options.stockOnly && data.objects.size > 1 && !options.top) notes.push('Für die Objektvorschau am Display wird eine Draufsicht benötigt.');
       if (data.tools.length) notes.push(`Werkzeuge: ${data.tools.map(t=>'T'+t).join(', ')}.`);
       if (embedded && checked.blob.size > maxUpload) notes.push('Die korrigierte Datei ist für den Upload zu groß.');
       if (options.mapping) notes.push('ACE-Dateien gemeinsam als ZIP exportieren.');
@@ -758,6 +846,7 @@ async function pngPayload(blob) {
     const current = ++ticket;
     ++revision; inspected = null; result = null; plan = null; report.hidden = true; changes.replaceChildren();
     showFilePreview();
+    get('scanProgress').hidden = true;
     accessories.disabled = true; preview.value = ''; top.value = '';
     mappingFile.value = ''; mappingText.value = ''; plate.value = '1';
     archiveFile.value = ''; archiveStatus.textContent = '';
@@ -766,8 +855,12 @@ async function pngPayload(blob) {
     refresh();
     if (!selected) { status.textContent = 'Wähle die geslicte Platte oder eine Datei.'; return; }
     status.textContent = 'Datei wird geprüft …';
+    const scan = get('scanProgress');
+    updateProgress(scan, 0);
     try {
-      const data = await inspect(selected, () => current === ticket);
+      const data = await inspect(selected, () => current === ticket, percent => {
+        if (current === ticket) updateProgress(scan, percent);
+      });
       if (current !== ticket) return;
       inspected = data; accessories.disabled = false; draft.disabled = !data.tools.length;
       try {
@@ -776,6 +869,7 @@ async function pngPayload(blob) {
       } catch { /* Invalid metadata can be rebuilt with the selected plate number. */ }
       await build();
     } catch (error) { if (current === ticket) status.textContent = error.message; }
+    finally { if (current === ticket) scan.hidden = true; }
   }
   file.onchange = () => {
     get('recentState').textContent = '';
@@ -785,7 +879,8 @@ async function pngPayload(blob) {
   recent.disabled = !embedded;
   recent.onclick = async () => {
     if (!embedded || sending) return;
-    const previous = ticket;
+    const previous = ticket, progress = get('recentProgress');
+    updateProgress(progress, null);
     recent.disabled = true;
     try {
       recentState.textContent = 'Geslicte Platte wird übernommen …';
@@ -795,7 +890,9 @@ async function pngPayload(blob) {
       const parts = [];
       for (let offset = 0; offset < info.size; offset += 512 * 1024) {
         if (ticket !== previous) return;
-        recentState.textContent = `Lade ${info.name} · ${Math.floor(offset / info.size * 100)} %`;
+        const percent = Math.floor(offset / info.size * 100);
+        updateProgress(progress, percent);
+        recentState.textContent = `Lade ${info.name} · ${percent} %`;
         const encoded = await orcaRequest('read', {revision:info.revision, offset});
         const bytes = Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
         if (bytes.length !== Math.min(512 * 1024, info.size - offset)) throw Error('Der Orca-Export wurde unvollständig gelesen.');
@@ -813,7 +910,7 @@ async function pngPayload(blob) {
       await selectFile(new File(parts, info.name), {...info, top:topImage});
     } catch (error) {
       if (ticket === previous) recentState.textContent = error.message;
-    } finally { recent.disabled = false; }
+    } finally { recent.disabled = false; progress.hidden = true; }
   };
 
   preview.onchange = top.onchange = archiveFile.onchange = plate.onchange = mappingText.onchange = build;
@@ -843,19 +940,21 @@ async function pngPayload(blob) {
       [key === '.acm' ? stem + key : `.thumbs/${stem}-${key}.png`,blob])];
     packing = true; refresh(); get('zipStatus').textContent = 'ZIP wird erstellt …';
     try {
-      const blob = await zipFiles(entries);
+      const progress = get('zipProgress');
+      updateProgress(progress, 0);
+      const blob = await zipFiles(entries, percent => updateProgress(progress, percent));
       download(blob,stem + '.zip');
       get('zipStatus').textContent = 'ZIP erstellt. G-Code, ACM und .thumbs gemeinsam entpacken.';
     } catch (error) { get('zipStatus').textContent = error.message; }
-    finally { packing = false; refresh(); }
+    finally { packing = false; get('zipProgress').hidden = true; refresh(); }
   };
   upload.onclick = async () => {
     if (upload.disabled || confirmation) return;
     await detectHost();
     if (upload.disabled || confirmation) return;
     const printer = host.value.trim();
-    if (!printer) { uploadStatus.textContent = 'Gib die Rinkhals-Adresse ein.'; return; }
-    confirmation = {job:result, printer};
+    if (!printer) { uploadStatus.textContent = 'Gib die Druckeradresse ein.'; return; }
+    confirmation = {job:result, printer, mode:networkMode};
     get('uploadPrompt').textContent = `${result.name} an ${printer} senden?`;
     uploadConfirm.hidden = false;
     get('uploadNo').focus();
@@ -867,23 +966,30 @@ async function pngPayload(blob) {
   };
   get('uploadYes').onclick = async () => {
     if (!confirmation || upload.disabled || confirmation.job !== result) return;
-    const {job, printer} = confirmation;
+    const {job, printer, mode} = confirmation;
     confirmation = null;
     uploadConfirm.hidden = true;
     sending = true;
     file.disabled = true;
     host.disabled = true;
+    firmware.disabled = true;
     refresh();
-    uploadStatus.textContent = 'Datei wird hochgeladen …';
+    progressLabel = '';
+    showUploadProgress('Upload wird vorbereitet', null);
     try {
-      const info = await sendWithOrca(job, printer);
-      uploadStatus.textContent = `Hochgeladen: ${info.name}. Kein Druck gestartet oder eingeplant.`;
+      const info = await sendWithOrca(job, printer, mode);
+      updateProgress(uploadProgress, 100);
+      uploadStatus.textContent = info.mode === 'stock'
+        ? `Anycubic LAN meldet Upload erfolgreich: ${info.name}. Datei am Drucker prüfen.`
+        : `Datei im Druckerspeicher bestätigt: ${info.name}. Kein Druck gestartet oder eingeplant.`;
     } catch (error) {
+      uploadProgress.hidden = true;
       uploadStatus.textContent = `${error.message} Prüfe vor einem erneuten Versuch die Dateiliste am Drucker.`;
     } finally {
       sending = false;
       file.disabled = false;
       host.disabled = false;
+      firmware.disabled = false;
       refresh();
     }
   };
@@ -891,4 +997,3 @@ async function pngPayload(blob) {
 </script>
 </body>
 </html>
-
