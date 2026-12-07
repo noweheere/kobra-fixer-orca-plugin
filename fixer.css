@@ -50,3 +50,17 @@ main [hidden] { display: none !important; }
 
 main progress { width: min(100%, 28rem); height: .75rem; accent-color: var(--accent); margin: .4rem 0; }
 main select { font: inherit; color: var(--ink) !important; background: var(--paper) !important; border: 1px solid var(--line); border-radius: .4rem; padding: .35rem; }
+
+header { display: flex; flex-wrap: wrap; align-items: flex-start; gap: .75rem; }
+.language-picker { position: relative; margin: 0 0 0 auto; align-self: flex-start; }
+.language-picker summary { padding: .38rem .65rem; background: var(--paper); border: 1px solid var(--line); border-radius: .45rem; }
+.language-options { position: absolute; z-index: 2; right: 0; min-width: 10rem; padding: .3rem; background: var(--paper); border: 1px solid var(--line); border-radius: .4rem; box-shadow: 0 .25rem .65rem #17253125; }
+.language-options button { display: block; width: 100%; margin: .2rem 0; text-align: left; }
+.language-options button[aria-pressed=true] { border-color: var(--accent) !important; color: var(--accent) !important; }
+
+.file-picker { position:relative; display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; width:fit-content; max-width:100%; margin:.35rem 0; }
+.file-picker:focus-within { outline:3px solid var(--focus); outline-offset:2px; border-radius:.4rem; }
+main .file-picker input[type=file] { position:absolute; inset:0; width:100%; height:100%; opacity:0 !important; cursor:pointer; }
+.file-picker-button { padding:.38rem .55rem; background:#e8eff4; border:1px solid var(--line); border-radius:.4rem; font-weight:650; }
+.file-name { color:var(--muted); overflow-wrap:anywhere; }
+main fieldset:disabled .file-picker { opacity:.65; }

@@ -2,6 +2,10 @@
 
 Ein Orca-Plugin mit eigenem Tab für den **Anycubic Kobra 3 Max mit Original-Firmware oder Rinkhals**. Es zeigt Druckvorschau und Prüfbericht, repariert eine Kopie des G-Codes und kann sie über Moonraker oder Anycubic LAN in den Druckerspeicher übertragen. Der Upload startet und plant keinen Druck.
 
+## Sprache umschalten
+
+Öffne oben rechts **Sprache** und wähle Deutsch, Englisch, Ukrainisch, Polnisch, Französisch und Spanisch. Der Wechsel gilt sofort für Bedienung, Prüfberichte und Statusmeldungen. Die zuletzt gewählte Sprache wird lokal gespeichert. Beim ersten Start ist Deutsch ausgewählt.
+
 ## Integration
 
 1. [kobra-fixer-orca.py](kobra-fixer-orca.py) als Datei herunterladen.
@@ -36,14 +40,14 @@ Der Tab zeigt Fortschritt beim Lesen und Prüfen großer Dateien, beim ZIP-Expor
 
 ## Entwickeln und prüfen
 
-Die installierbare Einzeldatei enthält das Python-Plugin und die HTML-Oberfläche. [plugin.py.in](plugin.py.in), [fixer.html](fixer.html) und [fixer.css](fixer.css) sind die editierbaren Quellen.
+Die installierbare Einzeldatei enthält das Python-Plugin und die HTML-Oberfläche. [plugin.py.in](plugin.py.in), [fixer.html](fixer.html) und [fixer.css](fixer.css) und [localization.js](localization.js) sind die editierbaren Quellen.
 
     python build.py
     python test_plugin.py
     node test_ui.mjs
 
-Der Python-Test nutzt lokale OrcaMCP-, Moonraker- und Anycubic-LAN-Testendpunkte. Der JavaScript-Test prüft die tatsächlichen HTML-Elemente, die Filterlogik und den Bedienablauf mit einer simulierten Orca-Bridge. Keiner der Tests sendet G-Code an einen echten Drucker.
+Der Python-Test nutzt lokale OrcaMCP-, Moonraker- und Anycubic-LAN-Testendpunkte. Der JavaScript-Test prüft die tatsächlichen HTML-Elemente, die Filterlogik und den Sprachwechsel in allen sechs Sprachen und den Bedienablauf mit einer simulierten Orca-Bridge. Keiner der Tests sendet G-Code an einen echten Drucker.
 
 ## Orca Cloud Plugin Hub
 
-Version 0.3.0 ist im [Orca Cloud Plugin Hub](https://cloud.orcaslicer.com/p/326d38356d10) verfügbar. Die Schritte für spätere Releases stehen in [PLUGIN-HUB.md](PLUGIN-HUB.md).
+Der [Orca Cloud Plugin Hub](https://cloud.orcaslicer.com/p/326d38356d10) bietet die Windows-x64-Version an. Die Schritte für spätere Releases stehen in [PLUGIN-HUB.md](PLUGIN-HUB.md).

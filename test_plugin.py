@@ -127,6 +127,14 @@ with tempfile.TemporaryDirectory() as temporary, HTTPServer(("127.0.0.1", 0), Ha
         assert received.wait(5)
         return replies[identifier]
 
+    assert call(23, "get_language")["result"] is None
+    for locale in ("de", "en", "uk", "pl", "fr", "es"):
+        assert call(24, "set_language", locale=locale)["result"] == locale
+        assert call(25, "get_language")["result"] == locale
+    assert "error" in call(26, "set_language", locale="unsupported")
+    page = module.KobraPage()
+    page.post_message = reply
+    assert call(27, "get_language")["result"] == "es"
     assert call(11, "printer")["result"] == {"address": "192.168.10.44", "preset": preset.name}
     for invalid in ("", "https://192.168.10.44", "http://192.168.10.44:7125",
                     "http://user:pass@192.168.10.44", "http://192.168.10.44/foo", "8.8.8.8"):

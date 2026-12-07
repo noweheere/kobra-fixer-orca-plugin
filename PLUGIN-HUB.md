@@ -14,7 +14,11 @@ Die Quelldatei für den Upload ist [kobra-fixer-orca.py](kobra-fixer-orca.py). F
 
 ## Beschreibung für das Listing
 
-Kobra-Fixer ergänzt Orca um einen Tab für den Anycubic Kobra 3 Max. Der Tab zeigt eine Vorschau und einen Prüfbericht, entfernt bekannte inkompatible Metadaten und repariert eine Kopie. Er erkennt Moonraker oder den Anycubic-LAN-Dienst an der im Orca-Profil ausgewählten Druckeradresse. Der Upload speichert die Datei ohne Druckstart. Rinkhals-Erweiterungen kommen beim erkannten Moonraker-Weg hinzu. Der Anycubic-LAN-Upload für Original-Firmware ist experimentell und mit einem simulierten Drucker getestet. Eine korrigierte Datei kann auch per USB übertragen werden.
+Kobra-Fixer ergänzt Orca um einen Tab für den Anycubic Kobra 3 Max. Der Tab zeigt eine Vorschau und einen Prüfbericht, entfernt bekannte inkompatible Metadaten und repariert eine Kopie. Er erkennt Moonraker oder den Anycubic-LAN-Dienst an der im Orca-Profil ausgewählten Druckeradresse. Der Upload speichert die Datei ohne Druckstart. Rinkhals-Erweiterungen kommen beim erkannten Moonraker-Weg hinzu. Der Anycubic-LAN-Upload für Original-Firmware ist experimentell und mit einem simulierten Drucker getestet. Eine korrigierte Datei kann auch per USB übertragen werden. Oben rechts unter **Sprache** sind Deutsch, Englisch, Ukrainisch, Polnisch, Französisch und Spanisch verfügbar.
+
+### Changelog 0.4.0
+
+Sprachwahl direkt im Kobra-Fixer-Tab für Deutsch, Englisch, Ukrainisch, Polnisch, Französisch und Spanisch. Die App merkt sich die Auswahl. Berichte und Fortschrittsmeldungen wechseln zusammen mit der Oberfläche.
 
 ### Changelog 0.3.0
 Automatische Firmware-Erkennung am ausgewählten Drucker, protokollabhängige G-Code-Reparatur, experimenteller Anycubic-LAN-Upload und Fortschrittsanzeigen für Prüfung, Orca-Übernahme, ZIP-Erstellung und Drucker-Upload.

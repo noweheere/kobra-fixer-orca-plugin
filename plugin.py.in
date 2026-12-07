@@ -6,7 +6,7 @@
 # name = "Kobra 3 Max Fixer Tab"
 # description = "Prüft Kobra-3-Max-G-Code und überträgt korrigierte Kopien per LAN."
 # author = "noweheere"
-# version = "0.3.0"
+# version = "0.4.0"
 # ///
 
 import base64
@@ -406,7 +406,17 @@ class KobraPage(orca.pages.PagesPluginCapabilityBase):
         identifier = data["id"]
         try:
             action = data["type"]
-            if action == "printer":
+            if action in ("get_language", "set_language"):
+                path = storage() / "language.txt"
+                if action == "get_language":
+                    result = path.read_text(encoding="utf-8").strip() if path.is_file() else None
+                else:
+                    locale = data.get("locale")
+                    if locale not in ("de", "en", "uk", "pl", "fr", "es"):
+                        raise ValueError("Unbekannte Aktion.")
+                    path.write_text(locale, encoding="utf-8")
+                    result = locale
+            elif action == "printer":
                 result = detected_printer()
             elif action == "probe":
                 host = printer_address(data.get("printer"))

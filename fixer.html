@@ -9,69 +9,82 @@
 <body>
 <main>
 <header>
-<h1>Kobra-Fixer</h1>
-<p>G-Code für den Anycubic Kobra 3 Max prüfen, reparieren und in den Druckerspeicher übertragen.</p>
+<div><h1>Kobra-Fixer</h1>
+<p data-i18n>G-Code für den Anycubic Kobra 3 Max prüfen, reparieren und in den Druckerspeicher übertragen.</p></div>
+<details class="language-picker" id="languagePicker">
+<summary data-i18n>Sprache</summary>
+<div class="language-options" role="group" aria-label="Sprache" data-i18n-attrs="aria-label">
+<button type="button" data-locale="de" lang="de">Deutsch</button>
+<button type="button" data-locale="en" lang="en">English</button>
+<button type="button" data-locale="uk" lang="uk">Українська</button>
+<button type="button" data-locale="pl" lang="pl">Polski</button>
+<button type="button" data-locale="fr" lang="fr">Français</button>
+<button type="button" data-locale="es" lang="es">Español</button>
+</div>
+<output id="languageStatus" aria-live="polite"></output>
+</details>
 </header>
 <section aria-labelledby="jobTitle">
-<h2 id="jobTitle">Druckdatei prüfen</h2>
-<div class="actions"><button id="recentExport" type="button" class="primary">Geslicte Platte aus Orca wählen</button></div>
+<h2 id="jobTitle" data-i18n>Druckdatei prüfen</h2>
+<div class="actions"><button id="recentExport" type="button" class="primary" data-i18n>Geslicte Platte aus Orca wählen</button></div>
 <output id="recentState" aria-live="polite"></output>
-<progress id="recentProgress" max="100" aria-label="Orca-Übernahme" hidden></progress>
-<p><label for="file">Oder vorhandenen G-Code öffnen</label></p>
-<input id="file" type="file" accept=".gcode">
-<output id="status" aria-live="polite">Wähle die geslicte Platte oder eine Datei.</output>
-<progress id="scanProgress" max="100" aria-label="Dateiprüfung" hidden></progress>
-<figure id="filePreview" hidden><img id="filePreviewImage" alt="Druckvorschau"><figcaption id="filePreviewCaption"></figcaption></figure>
+<progress id="recentProgress" max="100" aria-label="Orca-Übernahme" hidden data-i18n-attrs="aria-label"></progress>
+<p><label for="file" data-i18n>Oder vorhandenen G-Code öffnen</label></p>
+<span class="file-picker"><input id="file" type="file" accept=".gcode"><span class="file-picker-button" data-i18n aria-hidden="true">Datei auswählen</span><span class="file-name" id="fileName" data-i18n aria-hidden="true">Keine Datei ausgewählt</span></span>
+<output id="status" aria-live="polite" data-i18n>Wähle die geslicte Platte oder eine Datei.</output>
+<progress id="scanProgress" max="100" aria-label="Dateiprüfung" hidden data-i18n-attrs="aria-label"></progress>
+<figure id="filePreview" hidden><img id="filePreviewImage" alt="Druckvorschau" data-i18n-attrs="alt"><figcaption id="filePreviewCaption"></figcaption></figure>
 <div id="report" class="findings" hidden>
-<h2 id="reportTitle">Prüfergebnis</h2>
-<h3>Inkompatible Metadaten</h3><ul id="changes"></ul>
-<h3>Rinkhals-Ergänzungen</h3><ul id="rinkhalsChanges"></ul>
+<h2 id="reportTitle" data-i18n>Prüfergebnis</h2>
+<h3 data-i18n>Inkompatible Metadaten</h3><ul id="changes"></ul>
+<h3 data-i18n>Rinkhals-Ergänzungen</h3><ul id="rinkhalsChanges"></ul>
 </div>
 <div class="actions">
-<button id="fix" class="primary" disabled>Datei fixen</button>
-<button id="save" disabled>Korrigierte Kopie speichern</button>
-<button id="saveZip" disabled>G-Code und Begleitdateien als ZIP</button>
+<button id="fix" class="primary" disabled data-i18n>Datei fixen</button>
+<button id="save" disabled data-i18n>Korrigierte Kopie speichern</button>
+<button id="saveZip" disabled data-i18n>G-Code und Begleitdateien als ZIP</button>
 </div>
 <output id="zipStatus" aria-live="polite"></output>
-<progress id="zipProgress" max="100" aria-label="ZIP-Erstellung" hidden></progress>
-<details><summary>Orca-Paket, Vorschau und ACE</summary>
+<progress id="zipProgress" max="100" aria-label="ZIP-Erstellung" hidden data-i18n-attrs="aria-label"></progress>
+<details><summary data-i18n>Orca-Paket, Vorschau und ACE</summary>
 <fieldset id="accessories" disabled>
-<label for="preview">Druckvorschau (optional)</label><input id="preview" type="file" accept="image/*">
-<label for="orcaArchive">Passendes Orca-Paket (.gcode.3mf, optional)</label><input id="orcaArchive" type="file" accept=".3mf" aria-describedby="archiveStatus">
+<label for="preview" data-i18n>Druckvorschau (optional)</label><span class="file-picker"><input id="preview" type="file" accept="image/*"><span class="file-picker-button" data-i18n aria-hidden="true">Datei auswählen</span><span class="file-name" id="previewName" data-i18n aria-hidden="true">Keine Datei ausgewählt</span></span>
+<label for="orcaArchive" data-i18n>Passendes Orca-Paket (.gcode.3mf, optional)</label><span class="file-picker"><input id="orcaArchive" type="file" accept=".3mf" aria-describedby="archiveStatus"><span class="file-picker-button" data-i18n aria-hidden="true">Datei auswählen</span><span class="file-name" id="orcaArchiveName" data-i18n aria-hidden="true">Keine Datei ausgewählt</span></span>
 <output id="archiveStatus" aria-live="polite"></output>
-<label for="top">Draufsicht der Platte (optional)</label><input id="top" type="file" accept="image/*">
-<label for="plate">Plattennummer für Orca-Paket und Objektliste</label><input id="plate" type="number" min="1" step="1" value="1">
-<label for="mappingFile">ACE-Zuordnung (.acm oder .json)</label><input id="mappingFile" type="file" accept=".acm,.json">
-<button id="draftMapping" type="button" disabled>Werkzeuge und Farben aus G-Code übernehmen</button>
-<label for="mappingText">ACE-Zuordnung als JSON (optional)</label>
+<label for="top" data-i18n>Draufsicht der Platte (optional)</label><span class="file-picker"><input id="top" type="file" accept="image/*"><span class="file-picker-button" data-i18n aria-hidden="true">Datei auswählen</span><span class="file-name" id="topName" data-i18n aria-hidden="true">Keine Datei ausgewählt</span></span>
+<label for="plate" data-i18n>Plattennummer für Orca-Paket und Objektliste</label><input id="plate" type="number" min="1" step="1" value="1">
+<label for="mappingFile" data-i18n>ACE-Zuordnung (.acm oder .json)</label><span class="file-picker"><input id="mappingFile" type="file" accept=".acm,.json"><span class="file-picker-button" data-i18n aria-hidden="true">Datei auswählen</span><span class="file-name" id="mappingFileName" data-i18n aria-hidden="true">Keine Datei ausgewählt</span></span>
+<button id="draftMapping" type="button" disabled data-i18n>Werkzeuge und Farben aus G-Code übernehmen</button>
+<label for="mappingText" data-i18n>ACE-Zuordnung als JSON (optional)</label>
 <textarea id="mappingText" rows="5" spellcheck="false" aria-describedby="mappingHelp"></textarea>
-<p id="mappingHelp">Je Werkzeug: paint_index (T-Nummer), ams_index (Spulenplatz, ab 0), material_type, paint_color und ams_color. Spulenplatz und Spulenfarbe am ACE prüfen.</p>
+<p id="mappingHelp" data-i18n>Je Werkzeug: paint_index (T-Nummer), ams_index (Spulenplatz, ab 0), material_type, paint_color und ams_color. Spulenplatz und Spulenfarbe am ACE prüfen.</p>
 </fieldset></details>
 </section>
 <section aria-labelledby="uploadTitle">
-<h2 id="uploadTitle">An den Drucker senden</h2>
-<p>Der Fixer erkennt Moonraker oder Anycubic LAN am gewählten Drucker. Ein Upload speichert die Datei. Druckstart erfolgt separat am Drucker.</p>
-<label for="printerHost">Druckeradresse (private IPv4)</label>
+<h2 id="uploadTitle" data-i18n>An den Drucker senden</h2>
+<p data-i18n>Der Fixer erkennt Moonraker oder Anycubic LAN am gewählten Drucker. Ein Upload speichert die Datei. Druckstart erfolgt separat am Drucker.</p>
+<label for="printerHost" data-i18n>Druckeradresse (private IPv4)</label>
 <div class="actions">
-<input id="printerHost" type="text" inputmode="decimal" autocomplete="off" placeholder="z. B. 192.168.1.50" aria-describedby="printerDetection">
-<button id="detectPrinter" type="button">Aus Orca übernehmen</button>
+<input id="printerHost" type="text" inputmode="decimal" autocomplete="off" placeholder="z. B. 192.168.1.50" aria-describedby="printerDetection" data-i18n-attrs="placeholder">
+<button id="detectPrinter" type="button" data-i18n>Aus Orca übernehmen</button>
 </div>
 <output id="printerDetection" aria-live="polite"></output>
-<label for="firmwareMode">Reparaturmodus</label>
+<label for="firmwareMode" data-i18n>Reparaturmodus</label>
 <select id="firmwareMode">
-<option value="auto" selected>Automatisch</option>
-<option value="stock">Original-Firmware</option>
+<option value="auto" selected data-i18n>Automatisch</option>
+<option value="stock" data-i18n>Original-Firmware</option>
 <option value="moonraker">Rinkhals / Moonraker</option>
 </select>
-<div class="actions"><button id="upload" class="primary" disabled>In den Druckerspeicher hochladen</button></div>
+<div class="actions"><button id="upload" class="primary" disabled data-i18n>In den Druckerspeicher hochladen</button></div>
 <div id="uploadConfirm" hidden>
 <p id="uploadPrompt"></p>
-<div class="actions"><button id="uploadYes" class="primary">Upload bestätigen</button><button id="uploadNo">Abbrechen</button></div>
+<div class="actions"><button id="uploadYes" class="primary" data-i18n>Upload bestätigen</button><button id="uploadNo" data-i18n>Abbrechen</button></div>
 </div>
 <output id="uploadStatus" aria-live="polite"></output>
-<progress id="uploadProgress" max="100" aria-label="Drucker-Upload" hidden></progress>
+<progress id="uploadProgress" max="100" aria-label="Drucker-Upload" hidden data-i18n-attrs="aria-label"></progress>
 </section>
 </main>
+<script id="localization">/* ORCA_FIXER_LOCALIZATION */</script>
 <script id="filter">
 const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8', {ignoreBOM:true});
@@ -484,7 +497,7 @@ async function zipFiles(entries, update = () => {}) {
     local.push(header,blob); central.push(directory);
     offset += header.length + blob.size; centralSize += directory.length;
   }
-  if (offset + centralSize + 22 >= 0xffffffff) throw Error('Das ZIP-Paket ist zu groß.');
+  if (offset + centralSize + 22 >= 0xffffffff) throw Error('Das ZIP-Paket ist zu groß. Bitte die Dateien einzeln speichern.');
   const end = new DataView(new ArrayBuffer(22));
   end.setUint32(0,0x06054b50,true);
   end.setUint16(8,entries.length,true); end.setUint16(10,entries.length,true);
@@ -572,6 +585,7 @@ async function pngPayload(blob) {
 <script>
 (() => {
   const get = id => document.getElementById(id);
+  const language = initLanguage();
   const file = get('file'), status = get('status'), save = get('save'), changes = get('changes');
   const upload = get('upload'), uploadStatus = get('uploadStatus'), report = get('report');
   const saveZip = get('saveZip'), accessories = get('accessories'), preview = get('preview'), top = get('top');
@@ -599,7 +613,7 @@ async function pngPayload(blob) {
     progressLabel = label;
     progressValue = percent;
     updateProgress(uploadProgress, percent);
-    uploadStatus.textContent = percent == null ? label + ' …' : `${label} · ${percent} %`;
+    setMessage(uploadStatus, [label, percent == null ? ' …' : ` · ${percent} %`], '');
   }
 
   function fixMode() {
@@ -628,6 +642,12 @@ async function pngPayload(blob) {
       }, timeout);
       replies.set(id, {resolve, reject, timer, progress});
       window.orca.postMessage({id, type, ...fields});
+    });
+  }
+  if (embedded) {
+    orcaRequest('get_language', {}, 4000).then(locale => language.restore(locale)).catch(() => {});
+    language.onChange = locale => orcaRequest('set_language', {locale}, 4000).catch(() => {
+      setMessage(get('languageStatus'), 'Sprachauswahl konnte nicht gespeichert werden.');
     });
   }
   async function sendWithOrca(job, printer, mode) {
@@ -662,7 +682,7 @@ async function pngPayload(blob) {
     previewUrl = image ? URL.createObjectURL(image) : undefined;
     if (previewUrl) tag.src = previewUrl;
     else tag.removeAttribute('src');
-    get('filePreviewCaption').textContent = caption;
+    setMessage(get('filePreviewCaption'), caption);
     figure.hidden = !previewUrl;
   }
 
@@ -673,12 +693,12 @@ async function pngPayload(blob) {
     saveZip.disabled = !(ready && result.sidecars.size && !packing);
     upload.disabled = !(embedded && ready && ['moonraker','stock'].includes(networkMode) && result.mode === networkMode && result.blob.size <= maxUpload && !inspected?.aceMarker && !result.sidecars.has('.acm') && !sending);
   }
-  if (!embedded) uploadStatus.textContent = 'Der Drucker-Upload steht im Orca-Tab zur Verfügung.';
+  if (!embedded) setMessage(uploadStatus, 'Der Drucker-Upload steht im Orca-Tab zur Verfügung.');
   async function detectHost(force = false) {
     if (!embedded || sending || confirmation || (manualHost && !force)) return;
     if (force) manualHost = false;
     if (!lookup) {
-      detectionStatus.textContent = 'Druckeradresse wird aus Orca gelesen …';
+      setMessage(detectionStatus, 'Druckeradresse wird aus Orca gelesen …');
       lookup = orcaRequest('printer', {}, 4000).then(async printer => {
         if (manualHost) return;
         host.value = printer?.address || savedHost;
@@ -699,11 +719,11 @@ async function pngPayload(blob) {
       refresh();
     };
     if (!embedded || !address) {
-      detectionStatus.textContent = 'Keine Druckeradresse hinterlegt. Eine Datei für USB lässt sich trotzdem speichern.';
+      setMessage(detectionStatus, 'Keine Druckeradresse hinterlegt. Eine Datei für USB lässt sich trotzdem speichern.');
       await updateMode('unknown');
       return;
     }
-    detectionStatus.textContent = `${source} · Verbindung wird geprüft …`;
+    setMessage(detectionStatus, [source, 'Verbindung wird geprüft …'], ' · ');
     let mode;
     try { mode = await orcaRequest('probe', {printer:address}, 8500); }
     catch { mode = 'unknown'; }
@@ -714,7 +734,7 @@ async function pngPayload(blob) {
       stock_offline:'Kobra 3 Max erkannt. LAN-Modus aktivieren oder die Datei per USB übertragen.',
       unknown:'Kein unterstützter LAN-Dienst erreichbar. Die korrigierte Datei kann für USB gespeichert werden.'
     };
-    detectionStatus.textContent = `${source} · ${labels[mode] || labels.unknown}`;
+    setMessage(detectionStatus, [source, labels[mode] || labels.unknown], ' · ');
     await updateMode(mode);
   }
   firmware.onchange = () => build();
@@ -738,7 +758,7 @@ async function pngPayload(blob) {
     savedHost = host.value.trim();
     confirmation = null;
     uploadConfirm.hidden = true;
-    detectionStatus.textContent = savedHost ? 'Adresse manuell eingegeben.' : '';
+    setMessage(detectionStatus, savedHost ? 'Adresse manuell eingegeben.' : '');
     try { localStorage.setItem('kobra-fixer-printer', savedHost); } catch {}
   };
 
@@ -749,7 +769,9 @@ async function pngPayload(blob) {
   }
   function row(text, list = changes) {
     const item = document.createElement('li');
-    item.textContent = text;
+    const label = document.createElement('span');
+    setMessage(label, text);
+    item.append(label);
     list.append(item);
     return item;
   }
@@ -758,7 +780,7 @@ async function pngPayload(blob) {
     const current = ++revision, data = inspected;
     result = null; plan = null; confirmation = null; uploadConfirm.hidden = true; report.hidden = true; changes.replaceChildren(); rinkhalsChanges.replaceChildren(); refresh();
     if (!data) return;
-    status.textContent = 'Mögliche Reparaturen werden ermittelt …';
+    setMessage(status, 'Mögliche Reparaturen werden ermittelt …');
     try {
       const requestedMapping = mappingText.value.trim();
       const mode = fixMode();
@@ -768,17 +790,17 @@ async function pngPayload(blob) {
       if (!Number.isSafeInteger(plateIndex) || plateIndex < 1) throw Error('Eine gültige Plattennummer eingeben.');
       let archive, archiveMessage = '';
       if (!stockOnly && archiveFile.files[0]) {
-        archiveStatus.textContent = 'Orca-Paket wird gelesen …';
+        setMessage(archiveStatus, 'Orca-Paket wird gelesen …');
         try {
           archive = await orcaTopFromArchive(archiveFile.files[0], plateIndex);
           archiveMessage = `Original-Draufsicht für Platte ${plateIndex} wird verwendet.`;
         } catch (error) {
-          archiveMessage = error.message + ' Die übrigen Fixes bleiben verfügbar.';
+          archiveMessage = [error.message, 'Die übrigen Fixes bleiben verfügbar.'];
         }
       }
       const images = await imageOptions(data, preview.files[0], top.files[0] || capturedTop, archive, stockOnly);
       if (current !== revision) return;
-      archiveStatus.textContent = archiveMessage;
+      setMessage(archiveStatus, archiveMessage);
       const embedded = data.thumbnails.some(image => !image.top);
       showFilePreview(images.preview?.blob, embedded ? 'Vorschaubild aus der G-Code-Datei' : 'Ausgewählte Druckvorschau');
       const options = {...images, mapping, plate:plateIndex, archive:!!archive, stockOnly, mode};
@@ -786,28 +808,31 @@ async function pngPayload(blob) {
       plan = {checked, data, options};
       renderReport(plan, false);
       const modelNamed = data.fields.has('printer_model=');
-      status.textContent = modelNamed ? 'Kobra 3 Max erkannt. „Datei fixen“ wählen.'
-        : 'Die Datei enthält kein Druckermodell. „Datei fixen“ wendet die Regeln für den Kobra 3 Max an.';
+      setMessage(status, modelNamed ? 'Kobra 3 Max erkannt. „Datei fixen“ wählen.'
+        : 'Die Datei enthält kein Druckermodell. „Datei fixen“ wendet die Regeln für den Kobra 3 Max an.');
+
       refresh();
     } catch (error) {
-      if (current === revision) status.textContent = error.message;
+      if (current === revision) setMessage(status, error.message);
     }
   }
 
   function renderReport({checked, data, options}, applied) {
-    reportTitle.textContent = applied ? 'Angewendete Fixes' : 'Prüfergebnis';
+    setMessage(reportTitle, applied ? 'Angewendete Fixes' : 'Prüfergebnis');
     changes.replaceChildren();
     rinkhalsChanges.replaceChildren();
     for (const [key, {count,examples}] of data.removed) {
       const item = row(`${key} · ${count} ${applied ? 'entfernt' : 'inkompatible Zeile(n) gefunden'}`);
       const details = document.createElement('details');
       const summary = document.createElement('summary');
-      summary.textContent = examples.length === 1 ? 'Betroffene Zeile anzeigen' : 'Betroffene Zeilen anzeigen';
+      setMessage(summary, examples.length === 1 ? 'Betroffene Zeile anzeigen' : 'Betroffene Zeilen anzeigen');
       const lines = document.createElement('ul');
       for (const {line,text} of examples) {
         const example = document.createElement('li'), code = document.createElement('code');
         code.textContent = text;
-        example.append(`Zeile ${line} · `,code);
+        const number = document.createElement('span');
+        setMessage(number, [`Zeile ${line}`, ' · '], '');
+        example.append(number, code);
         lines.append(example);
       }
       details.append(summary, lines);
@@ -837,9 +862,9 @@ async function pngPayload(blob) {
       if (embedded && checked.blob.size > maxUpload) notes.push('Die korrigierte Datei ist für den Upload zu groß.');
       if (options.mapping) notes.push('ACE-Dateien gemeinsam als ZIP exportieren.');
       else if (data.aceMarker) notes.push('Für diese ACE-Datei die vorhandene ACM-Zuordnung laden.');
-      status.textContent = notes.join(' ');
+      setMessage(status, notes);
       refresh();
-    } catch (error) { status.textContent = error.message; }
+    } catch (error) { setMessage(status, error.message); }
   };
 
   async function selectFile(selected, captured = null) {
@@ -849,12 +874,13 @@ async function pngPayload(blob) {
     get('scanProgress').hidden = true;
     accessories.disabled = true; preview.value = ''; top.value = '';
     mappingFile.value = ''; mappingText.value = ''; plate.value = '1';
-    archiveFile.value = ''; archiveStatus.textContent = '';
+    archiveFile.value = ''; setMessage(archiveStatus, '');
+    for (const input of [preview, top, mappingFile, archiveFile]) updateFileCaption(input);
     capturedTop = captured?.top || null;
     if (captured?.plate) plate.value = String(captured.plate);
     refresh();
-    if (!selected) { status.textContent = 'Wähle die geslicte Platte oder eine Datei.'; return; }
-    status.textContent = 'Datei wird geprüft …';
+    if (!selected) { setMessage(status, 'Wähle die geslicte Platte oder eine Datei.'); return; }
+    setMessage(status, 'Datei wird geprüft …');
     const scan = get('scanProgress');
     updateProgress(scan, 0);
     try {
@@ -868,11 +894,11 @@ async function pngPayload(blob) {
         if (Number.isSafeInteger(currentPlate) && currentPlate > 0) plate.value = currentPlate;
       } catch { /* Invalid metadata can be rebuilt with the selected plate number. */ }
       await build();
-    } catch (error) { if (current === ticket) status.textContent = error.message; }
+    } catch (error) { if (current === ticket) setMessage(status, error.message); }
     finally { if (current === ticket) scan.hidden = true; }
   }
   file.onchange = () => {
-    get('recentState').textContent = '';
+    setMessage(get('recentState'), '');
     return selectFile(file.files[0]);
   };
   const recent = get('recentExport'), recentState = get('recentState');
@@ -883,7 +909,7 @@ async function pngPayload(blob) {
     updateProgress(progress, null);
     recent.disabled = true;
     try {
-      recentState.textContent = 'Geslicte Platte wird übernommen …';
+      setMessage(recentState, 'Geslicte Platte wird übernommen …');
       const current = await orcaRequest('current', {}, 240000);
       const info = current || await orcaRequest('recent');
       if (!info) throw Error('Noch kein Kobra-Export erfasst. Nach dem Slicen „G-Code exportieren“ wählen.');
@@ -892,7 +918,7 @@ async function pngPayload(blob) {
         if (ticket !== previous) return;
         const percent = Math.floor(offset / info.size * 100);
         updateProgress(progress, percent);
-        recentState.textContent = `Lade ${info.name} · ${percent} %`;
+        setMessage(recentState, `Lade ${info.name} · ${percent} %`);
         const encoded = await orcaRequest('read', {revision:info.revision, offset});
         const bytes = Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
         if (bytes.length !== Math.min(512 * 1024, info.size - offset)) throw Error('Der Orca-Export wurde unvollständig gelesen.');
@@ -906,10 +932,11 @@ async function pngPayload(blob) {
       }
       if (ticket !== previous) return;
       file.value = '';
-      recentState.textContent = `Orca-Export · ${info.name}`;
+      updateFileCaption(file);
+      setMessage(recentState, `Orca-Export · ${info.name}`);
       await selectFile(new File(parts, info.name), {...info, top:topImage});
     } catch (error) {
-      if (ticket === previous) recentState.textContent = error.message;
+      if (ticket === previous) setMessage(recentState, error.message);
     } finally { recent.disabled = false; progress.hidden = true; }
   };
 
@@ -923,7 +950,7 @@ async function pngPayload(blob) {
       if (current !== ticket || selected !== mappingFile.files[0]) return;
       mappingText.value = text;
       await build();
-    } catch (error) { if (current === ticket) status.textContent = error.message; }
+    } catch (error) { if (current === ticket) setMessage(status, error.message); }
   };
   draft.onclick = () => {
     if (!inspected) return;
@@ -938,14 +965,14 @@ async function pngPayload(blob) {
     const job = result, stem = job.name.replace(/\.gcode$/i,'');
     const entries = [[job.name,job.blob], ...[...job.sidecars].map(([key,blob]) =>
       [key === '.acm' ? stem + key : `.thumbs/${stem}-${key}.png`,blob])];
-    packing = true; refresh(); get('zipStatus').textContent = 'ZIP wird erstellt …';
+    packing = true; refresh(); setMessage(get('zipStatus'), 'ZIP wird erstellt …');
     try {
       const progress = get('zipProgress');
       updateProgress(progress, 0);
       const blob = await zipFiles(entries, percent => updateProgress(progress, percent));
       download(blob,stem + '.zip');
-      get('zipStatus').textContent = 'ZIP erstellt. G-Code, ACM und .thumbs gemeinsam entpacken.';
-    } catch (error) { get('zipStatus').textContent = error.message; }
+      setMessage(get('zipStatus'), 'ZIP erstellt. G-Code, ACM und .thumbs gemeinsam entpacken.');
+    } catch (error) { setMessage(get('zipStatus'), error.message); }
     finally { packing = false; get('zipProgress').hidden = true; refresh(); }
   };
   upload.onclick = async () => {
@@ -953,9 +980,9 @@ async function pngPayload(blob) {
     await detectHost();
     if (upload.disabled || confirmation) return;
     const printer = host.value.trim();
-    if (!printer) { uploadStatus.textContent = 'Gib die Druckeradresse ein.'; return; }
+    if (!printer) { setMessage(uploadStatus, 'Gib die Druckeradresse ein.'); return; }
     confirmation = {job:result, printer, mode:networkMode};
-    get('uploadPrompt').textContent = `${result.name} an ${printer} senden?`;
+    setMessage(get('uploadPrompt'), `${result.name} an ${printer} senden?`);
     uploadConfirm.hidden = false;
     get('uploadNo').focus();
   };
@@ -979,12 +1006,14 @@ async function pngPayload(blob) {
     try {
       const info = await sendWithOrca(job, printer, mode);
       updateProgress(uploadProgress, 100);
-      uploadStatus.textContent = info.mode === 'stock'
+      setMessage(uploadStatus, info.mode === 'stock'
         ? `Anycubic LAN meldet Upload erfolgreich: ${info.name}. Datei am Drucker prüfen.`
-        : `Datei im Druckerspeicher bestätigt: ${info.name}. Kein Druck gestartet oder eingeplant.`;
+        : `Datei im Druckerspeicher bestätigt: ${info.name}. Kein Druck gestartet oder eingeplant.`);
+
+
     } catch (error) {
       uploadProgress.hidden = true;
-      uploadStatus.textContent = `${error.message} Prüfe vor einem erneuten Versuch die Dateiliste am Drucker.`;
+      setMessage(uploadStatus, [error.message, 'Prüfe vor einem erneuten Versuch die Dateiliste am Drucker.']);
     } finally {
       sending = false;
       file.disabled = false;
