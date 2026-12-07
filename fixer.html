@@ -37,11 +37,12 @@
 <div class="workspace">
 <section class="job-panel" aria-labelledby="jobTitle">
 <h2 id="jobTitle" data-i18n>Druckdatei prüfen</h2>
-<div class="actions"><button id="recentExport" type="button" class="primary" data-i18n>Geslicte Platte aus Orca wählen</button></div>
+<div class="actions"><button id="recentExport" type="button" class="primary" data-i18n>Geslicte Platte aus Orca wählen</button><button id="projectExport" type="button" data-i18n>Alle geslicten Platten übernehmen</button></div>
 <output id="recentState" aria-live="polite"></output>
 <progress id="recentProgress" max="100" aria-label="Orca-Übernahme" hidden data-i18n-attrs="aria-label"></progress>
-<p><label for="file" data-i18n>Oder vorhandenen G-Code öffnen</label></p>
-<span class="file-picker"><input id="file" type="file" accept=".gcode"><span class="file-picker-button" data-i18n aria-hidden="true">Datei auswählen</span><span class="file-name" id="fileName" data-i18n aria-hidden="true">Keine Datei ausgewählt</span></span>
+<p><label for="file" data-i18n>Oder G-Code oder geslictes Orca-Paket öffnen</label></p>
+<span class="file-picker"><input id="file" type="file" accept=".gcode,.3mf"><span class="file-picker-button" data-i18n aria-hidden="true">Datei auswählen</span><span class="file-name" id="fileName" data-i18n aria-hidden="true">Keine Datei ausgewählt</span></span>
+<div id="archiveChoice" class="actions" hidden><label for="archivePlate" data-i18n>Platte im Orca-Paket</label><select id="archivePlate"></select></div>
 <output id="status" aria-live="polite" data-i18n>Wähle die geslicte Platte oder eine Datei.</output>
 <progress id="scanProgress" max="100" aria-label="Dateiprüfung" hidden data-i18n-attrs="aria-label"></progress>
 <div id="jobResults" class="job-results" hidden>
@@ -58,9 +59,15 @@
 </div>
 <div class="actions">
 <button id="fix" class="primary" disabled data-i18n>Datei fixen</button>
-<button id="save" disabled data-i18n>Korrigierte Kopie speichern</button>
+<button id="save" disabled data-i18n>Korrigierte Datei speichern unter …</button>
 <button id="saveZip" disabled data-i18n>G-Code und Begleitdateien als ZIP</button>
 </div>
+<form id="saveAsForm" hidden>
+<label for="saveTarget" id="saveTargetLabel" data-i18n>Dateiname (.gcode)</label>
+<input id="saveTarget" type="text" required autocomplete="off" spellcheck="false">
+<div class="actions"><button id="saveTargetSubmit" type="submit" class="primary" data-i18n>Speichern</button><button id="saveTargetCancel" type="button" data-i18n>Abbrechen</button></div>
+</form>
+<output id="saveStatus" aria-live="polite"></output>
 <output id="zipStatus" aria-live="polite"></output>
 <progress id="zipProgress" max="100" aria-label="ZIP-Erstellung" hidden data-i18n-attrs="aria-label"></progress>
 <details class="accessory-panel"><summary data-i18n>Orca-Paket, Vorschau und ACE</summary>
@@ -686,6 +693,90 @@ async function orcaTopFromArchive(file, plate, inflate) {
   throw fail(`Keine Draufsicht für Platte ${plate} gefunden.${choices ? ' Vorhanden für Platte ' + choices + '.' : ''}`);
 }
 
+async function readOrcaArchive(file) {
+  const fail = message => Error('Orca-Paket: ' + message);
+  const read = async (start, length) => {
+    if (start < 0 || length < 0 || start + length > file.size) throw fail('ZIP-Daten liegen außerhalb der Datei.');
+    return new DataView(await file.slice(start, start + length).arrayBuffer());
+  };
+  if (file.size < 22) throw fail('Keine gültige ZIP-Datei.');
+  const tailOffset = Math.max(0, file.size - 65557);
+  const tail = await read(tailOffset, file.size - tailOffset);
+  let eocd = tail.byteLength - 22;
+  while (eocd >= 0 && (tail.getUint32(eocd, true) !== 0x06054b50 ||
+      eocd + 22 + tail.getUint16(eocd + 20, true) !== tail.byteLength)) eocd--;
+  if (eocd < 0) throw fail('ZIP-Verzeichnis fehlt.');
+  const entries = tail.getUint16(eocd + 10, true);
+  const size = tail.getUint32(eocd + 12, true), offset = tail.getUint32(eocd + 16, true);
+  if (tail.getUint16(eocd + 4, true) || tail.getUint16(eocd + 6, true) ||
+      tail.getUint16(eocd + 8, true) !== entries || entries === 65535 ||
+      size > 16 * 1024 * 1024 || offset + size > tailOffset + eocd) {
+    throw fail('Dieses ZIP-Format wird für die Vorschau nicht unterstützt.');
+  }
+  const directory = await read(offset, size);
+  const files = new Map();
+  for (let cursor = 0, index = 0; index < entries; index++) {
+    if (cursor + 46 > size || directory.getUint32(cursor, true) !== 0x02014b50) throw fail('ZIP-Verzeichnis beschädigt.');
+    const length = directory.getUint16(cursor + 28, true);
+    const next = cursor + 46 + length + directory.getUint16(cursor + 30, true) + directory.getUint16(cursor + 32, true);
+    if (next > size) throw fail('ZIP-Eintrag beschädigt.');
+    const name = decoder.decode(new Uint8Array(directory.buffer, cursor + 46, length)).toLowerCase();
+    if (/^metadata\/(?:top_\d+\.png|plate_\d+\.gcode)$/.test(name)) {
+      if (files.has(name)) throw fail('Mehrdeutige Einträge für eine Platte.');
+      files.set(name, cursor);
+    }
+    cursor = next;
+  }
+  return {
+    plates:[...files.keys()].filter(name => name.endsWith('.gcode')).map(name => Number(name.match(/_(\d+)/)[1])).sort((a,b) => a-b),
+    async extract(name, maximum, active = () => true, update = () => {}) {
+      if (!files.has(name)) return null;
+      const cursor = files.get(name);
+      const flags = directory.getUint16(cursor + 8, true), method = directory.getUint16(cursor + 10, true);
+      const packed = directory.getUint32(cursor + 20, true), unpacked = directory.getUint32(cursor + 24, true);
+      if (flags & 1 || ![0,8].includes(method) || !packed || !unpacked || packed > maximum || unpacked > maximum) {
+        throw fail('Der Eintrag ist zu groß oder verwendet ein nicht unterstütztes ZIP-Format.');
+      }
+      const localOffset = directory.getUint32(cursor + 42, true);
+      const local = await read(localOffset, 30);
+      if (local.getUint32(0, true) !== 0x04034b50) throw fail('ZIP-Dateikopf beschädigt.');
+      const start = localOffset + 30 + local.getUint16(26, true) + local.getUint16(28, true);
+      if (start + packed > offset) throw fail('ZIP-Dateidaten sind unvollständig.');
+      let stream = file.slice(start, start + packed).stream();
+      if (method === 8) {
+        try { stream = stream.pipeThrough(new DecompressionStream('deflate-raw')); }
+        catch { throw fail('Diese WebView kann geslicte Pakete nicht entpacken. Öffne eine einzelne G-Code-Datei.'); }
+      }
+      const chunks = [];
+      let actual = 0, crc = 0xffffffff, last = -1;
+      for await (const chunk of streamChunks(stream)) {
+        if (!active()) return null;
+        actual += chunk.length;
+        if (actual > unpacked) throw fail('Der Eintrag ist größer als im ZIP angegeben.');
+        for (const byte of chunk) crc = (crc >>> 8) ^ crcTable[(crc ^ byte) & 255];
+        chunks.push(chunk);
+        const percent = Math.floor(actual * 100 / unpacked);
+        if (percent !== last) update(percent);
+        last = percent;
+      }
+      if (actual !== unpacked || ((crc ^ 0xffffffff) >>> 0) !== directory.getUint32(cursor + 16, true)) {
+        throw fail('Die Prüfsumme des ZIP-Eintrags stimmt nicht.');
+      }
+      return new Blob(chunks);
+    }
+  };
+}
+
+async function topFromPackage(file, plate, directory) {
+  const archive = directory || await readOrcaArchive(file);
+  const data = await archive.extract(`metadata/top_${plate}.png`, 3 * 1024 * 1024);
+  if (!data) throw Error(`Orca-Paket: Keine Draufsicht für Platte ${plate} gefunden.`);
+  const png = new DataView(await data.slice(0, 24).arrayBuffer());
+  if (png.byteLength < 24 || png.getUint32(0) !== 0x89504e47 || png.getUint32(4) !== 0x0d0a1a0a ||
+      png.getUint32(12) !== 0x49484452) throw Error('Orca-Paket: Draufsicht ist kein PNG.');
+  return {image:new Blob([data], {type:'image/png'}), width:png.getUint32(16), height:png.getUint32(20)};
+}
+
 async function pngPayload(blob) {
   const bytes = new Uint8Array(await blob.arrayBuffer());
   let binary = '';
@@ -814,7 +905,7 @@ async function pngPayload(blob) {
 
 
   const previewUrls = new Map();
-  let capturedTop, confirmation, uploaded, starting = false;
+  let capturedTop, confirmation, uploaded, starting = false, pickedPackage, packageTicket = 0, packingPlate = false;
   let inspected, result, plan, ticket = 0, revision = 0, sending = false, packing = false;
 
   function setPreview(id, image) {
@@ -845,6 +936,7 @@ async function pngPayload(blob) {
       printConfirm.hidden = true;
     }
     startPrint.disabled = !(matched && !sending && !starting);
+    get('archivePlate').disabled = sending || starting || packingPlate;
     const ready = result;
     fix.disabled = !(plan && !result && !sending && !starting);
     save.disabled = !ready;
@@ -1061,54 +1153,122 @@ async function pngPayload(blob) {
       inspected = data; accessories.disabled = false; draft.disabled = !usedFilaments(data).length;
       try {
         const currentPlate = JSON.parse(data.fields.get('source_info:')?.[0]?.value || '{}').plate_index;
-        if (Number.isSafeInteger(currentPlate) && currentPlate > 0) plate.value = currentPlate;
+        if (!captured?.plate && Number.isSafeInteger(currentPlate) && currentPlate > 0) plate.value = currentPlate;
       } catch { /* Invalid metadata can be rebuilt with the selected plate number. */ }
       await build();
     } catch (error) { if (current === ticket) setMessage(status, error.message); }
     finally { if (current === ticket) scan.hidden = true; }
   }
-  file.onchange = () => {
-    setMessage(get('recentState'), '');
-    return selectFile(file.files[0]);
-  };
-  const recent = get('recentExport'), recentState = get('recentState');
-  recent.disabled = !embedded;
-  recent.onclick = async () => {
-    if (!embedded || sending || starting) return;
-    const previous = ticket, progress = get('recentProgress');
+  const recent = get('recentExport'), recentState = get('recentState'), projectExport = get('projectExport');
+  const archiveChoice = get('archiveChoice'), archivePlate = get('archivePlate');
+  recent.disabled = projectExport.disabled = !embedded;
+
+  async function fromBridge(info, viaProject, active, update) {
+    const parts = [];
+    const key = {revision:info.revision, plate:info.plate};
+    for (let offset = 0; offset < info.size; offset += 512 * 1024) {
+      if (!active()) return null;
+      update(Math.floor(offset / info.size * 100));
+      const encoded = await orcaRequest(viaProject ? 'project_read' : 'read', {...key, offset});
+      const bytes = Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
+      if (bytes.length !== Math.min(512 * 1024, info.size - offset)) throw Error('Der Orca-Export wurde unvollständig gelesen.');
+      parts.push(new Blob([bytes]));
+    }
+    if (!active()) return null;
+    let topImage;
+    if (info.top) {
+      const encoded = await orcaRequest(viaProject ? 'project_top' : 'top', key);
+      topImage = new File([Uint8Array.from(atob(encoded), char => char.charCodeAt(0))], 'orca-top.png', {type:'image/png'});
+    }
+    return {file:new File(parts, info.name), top:topImage};
+  }
+
+  async function loadPackagePlate(bundle, index) {
+    const current = ++packageTicket;
+    const active = () => current === packageTicket;
+    const progress = get('recentProgress');
+    packingPlate = true;
+    await selectFile(null);
+    setMessage(recentState, `G-Code für Platte ${index} wird entpackt …`);
     updateProgress(progress, null);
-    recent.disabled = true;
     try {
-      setMessage(recentState, 'Geslicte Platte wird übernommen …');
-      const current = await orcaRequest('current', {}, 240000);
+      const data = await bundle.read(index, active, percent => active() && updateProgress(progress, percent));
+      if (!active() || !data) return;
+      setMessage(recentState, [`Platte ${index}`, data.file.name], ' · ');
+      await selectFile(data.file, {plate:index, top:data.top});
+    } catch (error) {
+      if (active()) setMessage(recentState, error.message);
+    } finally {
+      if (active()) { packingPlate = false; progress.hidden = true; refresh(); }
+    }
+  }
+
+  function showPackage(bundle) {
+    if (!bundle.plates.length) throw Error('Dieses Orca-Paket enthält keinen G-Code. Exportiere eine geslicte Platte als .gcode oder .gcode.3mf.');
+    pickedPackage = bundle;
+    archivePlate.replaceChildren(...bundle.plates.map(number => localOption(`Platte ${number}`, String(number))));
+    archivePlate.value = String(bundle.plates[0]);
+    archiveChoice.hidden = bundle.plates.length < 2;
+    return loadPackagePlate(bundle, bundle.plates[0]);
+  }
+
+  archivePlate.onchange = () => pickedPackage && loadPackagePlate(pickedPackage, Number(archivePlate.value));
+
+  file.onchange = async () => {
+    const current = ++packageTicket, selected = file.files[0];
+    pickedPackage = null;
+    packingPlate = false;
+    archiveChoice.hidden = get('recentProgress').hidden = true;
+    setMessage(recentState, '');
+    if (!selected || !/\.3mf$/i.test(selected.name)) return selectFile(selected);
+    await selectFile(null);
+    setMessage(recentState, 'Platten im Orca-Paket werden gesucht …');
+    try {
+      const archive = await readOrcaArchive(selected);
+      if (current !== packageTicket) return;
+      const stem = selected.name.replace(/(?:\.gcode)?\.3mf$/i, '');
+      await showPackage({plates:archive.plates, async read(index, active, update) {
+        const data = await archive.extract(`metadata/plate_${index}.gcode`, maxUpload, active, update);
+        if (!data) return null;
+        const top = await topFromPackage(undefined, index, archive).catch(() => null);
+        return {file:new File([data], `${stem}-Platte-${index}.gcode`), top:top?.image};
+      }});
+    } catch (error) { if (current === packageTicket) setMessage(recentState, error.message); }
+  };
+
+  async function importFromOrca(all) {
+    if (!embedded || sending || starting || recent.disabled) return;
+    const previous = ++packageTicket, progress = get('recentProgress');
+    const active = () => previous === packageTicket;
+    pickedPackage = null;
+    archiveChoice.hidden = true;
+    recent.disabled = projectExport.disabled = true;
+    file.value = '';
+    updateFileCaption(file);
+    await selectFile(null);
+    updateProgress(progress, null);
+    try {
+      setMessage(recentState, all ? 'Geslicte Platten werden übernommen …' : 'Geslicte Platte wird übernommen …');
+      const current = await orcaRequest(all ? 'current_project' : 'current', {}, 240000);
+      if (!active()) return;
+      if (all) {
+        if (!current) throw Error('Exportiere in Orca ein geslictes Projekt und öffne die .gcode.3mf-Datei.');
+        const byNumber = new Map(current.plates.map(info => [info.plate, {...info, revision:current.revision}]));
+        await showPackage({plates:[...byNumber.keys()], read:(index, stillActive, update) => fromBridge(byNumber.get(index), true, stillActive, update)});
+        return;
+      }
       const info = current || await orcaRequest('recent');
       if (!info) throw Error('Noch kein Kobra-Export erfasst. Nach dem Slicen „G-Code exportieren“ wählen.');
-      const parts = [];
-      for (let offset = 0; offset < info.size; offset += 512 * 1024) {
-        if (ticket !== previous) return;
-        const percent = Math.floor(offset / info.size * 100);
-        updateProgress(progress, percent);
-        setMessage(recentState, `Lade ${info.name} · ${percent} %`);
-        const encoded = await orcaRequest('read', {revision:info.revision, offset});
-        const bytes = Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
-        if (bytes.length !== Math.min(512 * 1024, info.size - offset)) throw Error('Der Orca-Export wurde unvollständig gelesen.');
-        parts.push(new Blob([bytes]));
-      }
-      if (ticket !== previous) return;
-      let topImage;
-      if (info.top) {
-        const image = await orcaRequest('top', {revision:info.revision});
-        topImage = new File([Uint8Array.from(atob(image), char => char.charCodeAt(0))], 'orca-top.png', {type:'image/png'});
-      }
-      if (ticket !== previous) return;
-      file.value = '';
-      updateFileCaption(file);
+      const data = await fromBridge(info, false, active, percent => updateProgress(progress, percent));
+      if (!active() || !data) return;
       setMessage(recentState, `Orca-Export · ${info.name}`);
-      await selectFile(new File(parts, info.name), {...info, top:topImage});
+      await selectFile(data.file, {...info, top:data.top});
     } catch (error) {
-      if (ticket === previous) setMessage(recentState, error.message);
-    } finally { recent.disabled = false; progress.hidden = true; }
-  };
+      if (active()) setMessage(recentState, error.message);
+    } finally { recent.disabled = projectExport.disabled = false; if (active()) progress.hidden = true; }
+  }
+  recent.onclick = () => importFromOrca(false);
+  projectExport.onclick = () => importFromOrca(true);
 
   preview.onchange = top.onchange = archiveFile.onchange = plate.onchange = mappingText.onchange = build;
   mappingFile.onchange = async () => {
@@ -1127,8 +1287,77 @@ async function pngPayload(blob) {
     mappingText.value = JSON.stringify(suggestedMapping(inspected), null, 2);
     mappingText.focus();
   };
-  save.onclick = () => {
-    if (result) download(result.blob,result.name);
+  const saveForm = get('saveAsForm'), saveTarget = get('saveTarget'), saveStatus = get('saveStatus');
+  let saveCandidate, saving = false;
+  function showSaveAs(job) {
+    saveCandidate = job;
+    setMessage(get('saveTargetLabel'), embedded ? 'Vollständiger Zielpfad (.gcode)' : 'Dateiname (.gcode)');
+    saveTarget.value = job.name;
+    saveForm.hidden = false;
+    saveTarget.focus();
+  }
+  save.onclick = async () => {
+    if (!result || saving) return;
+    const job = result;
+    setMessage(saveStatus, '');
+    if (typeof globalThis.showSaveFilePicker === 'function') {
+      let handle;
+      try {
+        handle = await globalThis.showSaveFilePicker({suggestedName:job.name, types:[{
+          description:'G-code', accept:{'text/plain':['.gcode']}
+        }]});
+      } catch (error) {
+        if (error.name === 'AbortError') return;
+      }
+      if (handle) {
+        try {
+          const output = await handle.createWritable();
+          try { await job.blob.stream().pipeTo(output); }
+          catch (error) { await output.abort().catch(() => {}); throw error; }
+          setMessage(saveStatus, `Korrigierte Datei gespeichert: ${handle.name}`);
+        } catch (error) { setMessage(saveStatus, error.message); }
+        return;
+      }
+    }
+    showSaveAs(job);
+  };
+  get('saveTargetCancel').onclick = () => {
+    if (saving) return;
+    saveCandidate = null;
+    saveForm.hidden = true;
+    save.focus();
+  };
+  saveForm.onsubmit = async event => {
+    event.preventDefault();
+    if (!saveCandidate || saving) return;
+    const job = saveCandidate, target = saveTarget.value.trim();
+    if (!target) return;
+    saving = true;
+    get('saveTargetSubmit').disabled = true;
+    try {
+      if (embedded) {
+      let token;
+      try {
+        token = await orcaRequest('save_begin', {target, size:job.blob.size});
+        for (let offset = 0; offset < job.blob.size; offset += 512 * 1024) {
+          const {base64} = await pngPayload(job.blob.slice(offset, offset + 512 * 1024));
+          await orcaRequest('save_chunk', {token, bytes:base64});
+        }
+        const name = await orcaRequest('save_finish', {token}, 180000);
+        setMessage(saveStatus, `Korrigierte Datei gespeichert: ${name}`);
+      } catch (error) {
+        if (token) void orcaRequest('save_cancel', {token}).catch(() => {});
+        throw error;
+      }
+      } else {
+        const name = /\.gcode$/i.test(target) ? target : target + '.gcode';
+        if (name.includes('/') || name.includes('\\')) throw Error('Ungültiger Dateiname.');
+        download(job.blob, name);
+      }
+      saveCandidate = null;
+      saveForm.hidden = true;
+    } catch (error) { setMessage(saveStatus, error.message); }
+    finally { saving = false; get('saveTargetSubmit').disabled = false; }
   };
   saveZip.onclick = async () => {
     if (!result || packing) return;

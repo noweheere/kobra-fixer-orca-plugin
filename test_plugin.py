@@ -2,6 +2,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import sys
 import tempfile
 import threading
@@ -77,6 +78,8 @@ class Handler(BaseHTTPRequestHandler):
             with zipfile.ZipFile(request["params"]["arguments"]["output_path"], "w", zipfile.ZIP_DEFLATED) as archive:
                 archive.writestr("Metadata/plate_3.gcode", GCODE)
                 archive.writestr("Metadata/top_3.png", PNG)
+                if request["params"]["arguments"].get("all_plates"):
+                    archive.writestr("Metadata/plate_7.gcode", GCODE.replace(b"X1", b"X7"))
             self.send_json(200, {"result": {"content": [{"text": json.dumps({"status": "success"})}]}})
             return
         if urlsplit(self.path).path == "/gcode_upload":
@@ -200,6 +203,14 @@ with tempfile.TemporaryDirectory() as temporary, HTTPServer(("127.0.0.1", 0), Ha
         call(42, "chunk", token=token, bytes=base64.b64encode(GCODE).decode())
         assert "andere Dateidaten" in call(43, "finish", token=token)["error"]
         assert len(starts) == 1
+        assert list(uploads)[-1] != uploaded["name"]
+        assert re.search(r"-[a-f0-9]{32}\.gcode$", uploaded["name"])
+        project = call(48, "current_project")["result"]
+        assert [p["plate"] for p in project["plates"]] == [3, 7]
+        assert [p["name"] for p in project["plates"]] == ["Smoke-Platte-3.gcode", "Smoke-Platte-7.gcode"]
+        encoded = call(49, "project_read", revision=project["revision"], plate=7, offset=0)["result"]
+        assert base64.b64decode(encoded) == GCODE.replace(b"X1", b"X7")
+        assert "error" in call(50, "project_read", revision=project["revision"], plate=4, offset=0)
         corrupt = False
         del progress[:-4]
         assert [event["stage"] for event in progress] == ["detect", "transfer", "response", "verify"]
@@ -220,6 +231,16 @@ with tempfile.TemporaryDirectory() as temporary, HTTPServer(("127.0.0.1", 0), Ha
         stock_info["modelId"] = 20025
         assert call(22, "probe", printer="192.168.10.45")["result"] == "unknown"
         assert not list(folder.glob("send-*.part"))
+    save_destination = folder / "benutzerdefiniert.gcode"
+    token = call(52, "save_begin", target=str(save_destination), size=len(GCODE))["result"]
+    call(53, "save_chunk", token=token, bytes=base64.b64encode(GCODE).decode())
+    assert call(54, "save_finish", token=token)["result"] == save_destination.name
+    assert save_destination.read_bytes() == GCODE
+    token = call(55, "save_begin", target=str(save_destination), size=len(GCODE))["result"]
+    call(56, "save_chunk", token=token, bytes=base64.b64encode(GCODE.replace(b"X1", b"X2")).decode())
+    assert "existiert bereits" in call(57, "save_finish", token=token)["error"]
+    assert save_destination.read_bytes() == GCODE
+    save_destination.unlink()
     original = folder / "original.gcode"
     original.write_bytes(GCODE)
     context = types.SimpleNamespace(step=1, config_value=lambda _: "Anycubic Kobra 3 Max",
@@ -227,6 +248,6 @@ with tempfile.TemporaryDirectory() as temporary, HTTPServer(("127.0.0.1", 0), Ha
     assert module.KobraExport().execute(context)[0] == "ok"
     assert call(10, "recent")["result"]["name"] == "manual.gcode"
     assert hashlib.sha256(original.read_bytes()).digest() == hashlib.sha256(GCODE).digest()
-    assert len(list(folder.glob("*.gcode"))) == 2  # manual export and its snapshot
+    assert len([file for file in folder.glob("*.gcode") if re.fullmatch(r"[a-f0-9]{32}\.gcode", file.name)]) == 1
     server.shutdown()
 print("Python: OrcaMCP-Export, Draufsicht, Dateihook, LAN-Validierung, Moonraker- und Anycubic-LAN-Upload geprüft.")

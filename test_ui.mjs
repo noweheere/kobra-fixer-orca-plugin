@@ -43,6 +43,8 @@ const window={addEventListener(){},orca:{
     else if(type==='printer') result=detected;
     else if(type==='probe') result=mode;
     else if(type==='current') result={name:'last.gcode',revision:'a',size:source.length};
+    else if(type==='current_project') result={revision:'p',plates:[{plate:2,name:'Project-Platte-2.gcode',size:source.length},{plate:5,name:'Project-Platte-5.gcode',size:source.length}]};
+    else if(type==='project_read') result=source.subarray(data.offset).toString('base64');
     else if(type==='read') result=source.subarray(data.offset).toString('base64');
     else if(type==='begin'){ assert.equal(data.printer,'192.168.10.44'); assert.equal(data.mode,mode); assert.match(data.name,/\.kobra-fixed\.gcode$/); staged=[]; size=data.size; result='token'; }
     else if(type==='chunk'){staged.push(Buffer.from(data.bytes,'base64'));result=Buffer.concat(staged).length;}
@@ -52,7 +54,8 @@ const window={addEventListener(){},orca:{
     queueMicrotask(()=>listener({id,result}));
   }
 }};
-const browser={window,document:doc,localStorage,location:{origin:'null'},TextEncoder,TextDecoder,Blob,File,setTimeout,clearTimeout,URL,atob,btoa};
+function Option(text,value){return Object.assign(element(),{text,value});}
+const browser={window,document:doc,Option,localStorage,location:{origin:'null'},TextEncoder,TextDecoder,Blob,File,setTimeout,clearTimeout,URL,atob,btoa};
 vm.createContext(browser);
 vm.runInContext(localization + scripts,browser);
 const get=id=>ids.get(id);
@@ -180,3 +183,21 @@ for (const example of cases) {
   }
 }
 console.log('Filament detection and ACE mapping verified for one through eight tools, sparse IDs and MMU changes.');
+
+await get('projectExport').onclick();
+assert.equal(get('archiveChoice').hidden,false);
+assert.deepEqual(get('archivePlate').children.map(option=>option.value),['2','5']);
+assert.match(get('recentState').textContent,/Project-Platte-2/);
+get('fix').onclick();
+get('archivePlate').value='5';
+await get('archivePlate').onchange();
+assert.match(get('recentState').textContent,/Project-Platte-5/);
+assert.equal(get('upload').disabled,true);
+assert.equal(get('fix').disabled,false);
+get('fix').onclick();
+await get('save').onclick();
+assert.equal(get('saveAsForm').hidden,false);
+assert.match(get('saveTarget').value,/Project-Platte-5\.kobra-fixed\.gcode$/);
+get('saveTargetCancel').onclick();
+assert.equal(get('saveAsForm').hidden,true);
+console.log('Multiple Orca plates and the plate-specific Save As default verified.');

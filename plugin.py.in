@@ -6,7 +6,7 @@
 # name = "Kobra 3 Max Fixer Tab"
 # description = "Prüft Kobra-3-Max-G-Code und überträgt korrigierte Kopien per LAN."
 # author = "noweheere"
-# version = "0.5.1"
+# version = "0.5.2"
 # ///
 
 import base64
@@ -181,8 +181,8 @@ def printer_upload(path, filename, host, expected, progress):
     mode, endpoint = printer_transport(host)
     if mode != expected:
         raise OSError("Der erkannte Drucker oder Übertragungsweg hat sich geändert. Bitte Verbindung erneut prüfen.")
-    stem = re.sub(r"[^a-zA-Z0-9_.-]", "_", filename[:-6]).lstrip(".")[:90] or "kobra"
-    remote = f"{stem}-{uuid.uuid4().hex[:8]}.gcode"
+    stem = re.sub(r"[^a-zA-Z0-9_.-]", "_", filename[:-6]).lstrip(".")[:76] or "kobra"
+    remote = f"{stem}-{uuid.uuid4().hex}.gcode"
     boundary = uuid.uuid4().hex
     size = path.stat().st_size
     if mode == "moonraker":
@@ -288,14 +288,14 @@ def current_mcp():
     return None
 
 
-def export_current_plate(folder, instance):
+def export_current_plate(folder, instance, all_plates=False):
     revision = uuid.uuid4().hex
     archive = folder / f"{revision}.gcode.3mf"
     gcode = folder / f"{revision}.gcode"
     top = folder / f"{revision}.png"
     request = {
         "jsonrpc": "2.0", "id": 1, "method": "tools/call",
-        "params": {"name": "export_gcode", "arguments": {"output_path": str(archive)},
+        "params": {"name": "export_gcode", "arguments": {"output_path": str(archive), **({"all_plates": True} if all_plates else {})},
                    "_meta": {"orcamcp/instance": instance["instance_id"]}}
     }
     connection = http.client.HTTPConnection("127.0.0.1", int(instance["port"]), timeout=180)
@@ -308,6 +308,10 @@ def export_current_plate(folder, instance):
         answer = result.get("structuredContent") or json.loads(result.get("content", [{}])[0].get("text", "{}"))
         if response.status != 200 or answer.get("status") != "success":
             raise ValueError(answer.get("message") or payload.get("error", {}).get("message") or "Aktuelle Platte konnte nicht exportiert werden.")
+        if all_plates:
+            info = cache_project(folder, archive, revision, (instance.get("project") or {}).get("name") or "Orca")
+            complete = True
+            return info
         with zipfile.ZipFile(archive) as sliced:
             entries = [entry for entry in sliced.infolist() if re.fullmatch(r"Metadata/plate_\d+\.gcode", entry.filename)]
             if len(entries) != 1 or not 0 < entries[0].file_size <= MAX_UPLOAD:
@@ -339,6 +343,113 @@ def export_current_plate(folder, instance):
             gcode.unlink(missing_ok=True)
             top.unlink(missing_ok=True)
             (folder / f"{revision}.json").unlink(missing_ok=True)
+
+
+def cache_project(folder, archive, revision, name):
+    manifest = folder / "project.json"
+    files = []
+    plates = []
+    total = 0
+    try:
+        with zipfile.ZipFile(archive) as sliced:
+            available = {}
+            for entry in sliced.infolist():
+                match = re.fullmatch(r"Metadata/plate_([1-9]\d{0,7})\.gcode", entry.filename, re.I)
+                if match:
+                    plate = int(match[1])
+                    if plate in available or not 0 < entry.file_size <= MAX_UPLOAD:
+                        raise ValueError("Das Orca-Paket enthält ungültige Plattendaten.")
+                    available[plate] = entry
+            if not available or len(available) > 100:
+                raise ValueError("Das Orca-Paket enthält ungültige Plattendaten.")
+            total = sum(entry.file_size for entry in available.values())
+            if total > MAX_UPLOAD:
+                raise ValueError("Das Orca-Paket enthält ungültige Plattendaten.")
+            for plate, entry in sorted(available.items()):
+                target = folder / f"{revision}-{plate}.gcode"
+                files.append(target)
+                with sliced.open(entry) as source, target.open("xb") as destination:
+                    shutil.copyfileobj(source, destination, CHUNK)
+                picture = f"Metadata/top_{plate}.png"
+                has_top = picture in sliced.namelist() and 0 < sliced.getinfo(picture).file_size <= TOP_LIMIT
+                if has_top:
+                    top = target.with_suffix(".png")
+                    files.append(top)
+                    top.write_bytes(sliced.read(picture))
+                plates.append({"plate": plate, "name": checked_name(f"{name}-Platte-{plate}.gcode"), "size": entry.file_size,
+                               "top": has_top})
+        info = {"revision": revision, "plates": plates}
+        with export_lock:
+            previous = json.loads(manifest.read_text(encoding="utf-8")).get("revision") if manifest.exists() else None
+            staging = folder / f"{revision}.project.json"
+            files.append(staging)
+            staging.write_text(json.dumps(info), encoding="utf-8")
+            staging.replace(manifest)
+            if isinstance(previous, str) and re.fullmatch(r"[a-f0-9]{32}", previous):
+                for path in folder.glob(f"{previous}-*"):
+                    try:
+                        path.unlink(missing_ok=True)
+                    except OSError:
+                        pass
+        return info
+    except Exception:
+        for path in files:
+            try:
+                path.unlink(missing_ok=True)
+            except OSError:
+                pass
+        raise
+
+
+def read_project_plate(folder, data):
+    with export_lock:
+        info = json.loads((folder / "project.json").read_text(encoding="utf-8"))
+        plate, revision = data.get("plate"), data.get("revision")
+        if type(plate) is not int or revision != info["revision"] or not isinstance(revision, str) or not re.fullmatch(r"[a-f0-9]{32}", revision):
+            raise ValueError("Der letzte Export hat sich geändert. Bitte erneut laden.")
+        selected = next((entry for entry in info["plates"] if entry["plate"] == plate), None)
+        if selected is None:
+            raise ValueError("Der letzte Export hat sich geändert. Bitte erneut laden.")
+        path = folder / f"{revision}-{plate}.gcode"
+        if data["type"] == "project_top":
+            if not selected["top"]:
+                raise ValueError("Draufsicht nicht mehr verfügbar.")
+            return base64.b64encode(path.with_suffix(".png").read_bytes()).decode("ascii")
+        offset = data.get("offset")
+        if type(offset) is not int or not 0 <= offset < selected["size"]:
+            raise ValueError("Der letzte Export hat sich geändert. Bitte erneut laden.")
+        with path.open("rb") as stream:
+            stream.seek(offset)
+            return base64.b64encode(stream.read(CHUNK)).decode("ascii")
+
+
+
+def write_chunk(job, encoded):
+    if not isinstance(encoded, str) or len(encoded) > ((CHUNK + 2) // 3) * 4:
+        raise ValueError("Ungültiger Dateiabschnitt.")
+    chunk = base64.b64decode(encoded, validate=True)
+    if not chunk or len(chunk) > CHUNK or job["written"] + len(chunk) > job["size"]:
+        raise ValueError("Dateiabschnitt ist größer als erwartet.")
+    with job["path"].open("ab") as stream:
+        stream.write(chunk)
+    job["written"] += len(chunk)
+    return job["written"]
+
+def copy_export(source, target):
+    created = False
+    try:
+        with source.open("rb") as read, target.open("xb") as write:
+            created = True
+            shutil.copyfileobj(read, write, CHUNK)
+    except FileExistsError:
+        raise ValueError("Diese Datei existiert bereits. Wähle einen anderen Namen.") from None
+    except OSError:
+        if created:
+            try:
+                target.unlink(missing_ok=True)
+            except OSError:
+                pass
+        raise
 
 
 class KobraExport(orca.slicing.SlicingPipelineCapabilityBase):
@@ -412,6 +523,7 @@ class KobraPage(orca.pages.PagesPluginCapabilityBase):
     def __init__(self):
         super().__init__()
         self.pending = None
+        self.pending_save = None
         self.sending = False
         self.exporting = False
         self.starting = False
@@ -478,16 +590,42 @@ class KobraPage(orca.pages.PagesPluginCapabilityBase):
             self.pending = None
             job["path"].unlink(missing_ok=True)
             return None
-        encoded = data.get("bytes")
-        if not isinstance(encoded, str) or len(encoded) > ((CHUNK + 2) // 3) * 4:
-            raise ValueError("Ungültiger Dateiabschnitt.")
-        chunk = base64.b64decode(encoded, validate=True)
-        if not chunk or len(chunk) > CHUNK or job["written"] + len(chunk) > job["size"]:
-            raise ValueError("Dateiabschnitt ist größer als erwartet.")
-        with job["path"].open("ab") as stream:
-            stream.write(chunk)
-        job["written"] += len(chunk)
-        return job["written"]
+        return write_chunk(job, data.get("bytes"))
+
+    def _save_file(self, data):
+        action = data["type"]
+        if action == "save_begin":
+            info = data.get("target")
+            if not isinstance(info, str):
+                raise ValueError("Gib einen absoluten Dateipfad mit der Endung .gcode ein.")
+            target = Path(info)
+            if not target.is_absolute() or target.suffix.lower() != ".gcode":
+                raise ValueError("Gib einen absoluten Dateipfad mit der Endung .gcode ein.")
+            size = data.get("size")
+            if type(size) is not int or not 0 < size <= MAX_UPLOAD:
+                raise ValueError("Ungültige Upload-Größe.")
+            if self.pending_save is not None:
+                self.pending_save["path"].unlink(missing_ok=True)
+            token = uuid.uuid4().hex
+            path = storage() / f"save-{token}.part"
+            path.touch(exist_ok=False)
+            self.pending_save = {"token": token, "path": path, "target": target, "size": size, "written": 0}
+            return token
+        job = self.pending_save
+        if not job or data.get("token") != job["token"]:
+            raise ValueError("Upload-Sitzung abgelaufen.")
+        if action == "save_chunk":
+            return write_chunk(job, data.get("bytes"))
+        self.pending_save = None
+        try:
+            if action == "save_finish":
+                if job["written"] != job["size"]:
+                    raise ValueError("Die Datei wurde unvollständig an Orca übergeben.")
+                copy_export(job["path"], job["target"])
+                return job["target"].name
+        finally:
+            job["path"].unlink(missing_ok=True)
+        return None
 
     def on_message(self, data):
         if not isinstance(data, dict) or type(data.get("id")) is not int:
@@ -516,13 +654,17 @@ class KobraPage(orca.pages.PagesPluginCapabilityBase):
                 return
             elif action in ("recent", "read", "top"):
                 result = self._recent(data)
-            elif action == "current":
+            elif action in ("project_read", "project_top"):
+                result = read_project_plate(storage(), data)
+            elif action in ("save_begin", "save_chunk", "save_finish", "save_cancel"):
+                result = self._save_file(data)
+            elif action in ("current", "current_project"):
                 if self.exporting:
                     raise ValueError("Orca exportiert die Platte bereits.")
                 folder = storage()
                 self.exporting = True
                 try:
-                    threading.Thread(target=self._export, args=(identifier, folder), daemon=True).start()
+                    threading.Thread(target=self._export, args=(identifier, folder, action == "current_project"), daemon=True).start()
                 except Exception:
                     self.exporting = False
                     raise
@@ -559,10 +701,10 @@ class KobraPage(orca.pages.PagesPluginCapabilityBase):
         except (OSError, ValueError, RuntimeError, KeyError) as error:
             self.post_message({"id": identifier, "error": str(error)})
 
-    def _export(self, identifier, folder):
+    def _export(self, identifier, folder, all_plates=False):
         try:
             instance = current_mcp()
-            reply = {"result": export_current_plate(folder, instance) if instance else None}
+            reply = {"result": export_current_plate(folder, instance, all_plates=all_plates) if instance else None}
         except (OSError, ValueError, KeyError, http.client.HTTPException, zipfile.BadZipFile) as error:
             reply = {"error": str(error)}
         finally:

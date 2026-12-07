@@ -1,5 +1,11 @@
 # Änderungen am Kobra-Fixer für Orca
 
+## 0.5.2
+
+- Mehrplatten-Projekte als `.gcode.3mf` öffnen oder aus OrcaMCP übernehmen. Jede gewählte Platte wird separat geprüft, repariert und hochgeladen.
+- Upload-Namen erhalten bei jeder Übertragung eine neue vollständige UUID, auch beim erneuten Upload derselben Platte.
+- **Korrigierte Datei speichern unter …** lässt Speicherort und Dateinamen wählen. Wenn die Orca-WebView keinen Systemdialog anbietet, übernimmt der Tab den eingegebenen absoluten Zielpfad.
+
 ## 0.5.1
 
 - Der Prüfbericht listet Anzahl, Werkzeugnummer, Material und Farbe aller tatsächlich verwendeten Filamente. Verbrauchswerte aus dem Slice haben Vorrang. Die ACE-Vorlage nutzt dieselben Werkzeuge.
