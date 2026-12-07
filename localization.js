@@ -1,6 +1,10 @@
 // Shared between the Kobra-Fixer web tool and Orca plugin. German text is the source.
 const LANGUAGES = ['de', 'en', 'uk', 'pl', 'fr', 'es'];
 const translations = [
+  ["Verwendete Filamente ({0})", "Used filaments ({0})", "Використані філаменти ({0})", "Użyte filamenty ({0})", "Filaments utilisés ({0})", "Filamentos utilizados ({0})"],
+  ["Verwendete Filamente konnten nicht eindeutig ermittelt werden.", "Could not identify the used filaments.", "Не вдалося визначити використані філаменти.", "Nie udało się ustalić użytych filamentów.", "Impossible d’identifier les filaments utilisés.", "No se pudieron identificar los filamentos utilizados."],
+  ["Filament {0} · {1}", "Filament {0} · {1}", "Філамент {0} · {1}", "Filament {0} · {1}", "Filament {0} · {1}", "Filamento {0} · {1}"],
+  ["Filament {0}", "Filament {0}", "Філамент {0}", "Filament {0}", "Filament {0}", "Filamento {0}"],
   ["Ein Upload speichert die gefixte Datei. Mit Moonraker kannst du den Druck danach separat bestätigen.", "Upload stores the repaired file. With Moonraker, you can separately confirm the print afterward.", "Вивантаження зберігає виправлений файл. Moonraker дає змогу окремо підтвердити друк.", "Przesłanie zapisuje naprawiony plik. W Moonrakerze można następnie osobno potwierdzić druk.", "L’envoi enregistre le fichier corrigé. Avec Moonraker, vous pouvez ensuite confirmer l’impression séparément.", "La carga guarda el archivo reparado. Con Moonraker puedes confirmar la impresión por separado después."],
   ["Druck starten", "Start print", "Почати друк", "Rozpocznij druk", "Lancer l’impression", "Iniciar impresión"],
   ["Druckstart bestätigen", "Confirm print start", "Підтвердити запуск друку", "Potwierdź rozpoczęcie druku", "Confirmer le lancement", "Confirmar inicio de impresión"],

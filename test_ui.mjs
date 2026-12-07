@@ -151,3 +151,32 @@ assert.match(fixture,/; filament used \[mm\] = 9, 190\n/);
 assert.match(fixture,/; referenced_tools = 0,1\n$/);
 assert.match(fixture,/^T3 ; park$/m);
 console.log('Filament metadata follows actual consumption and preserves live tool commands.');
+
+
+const cases = [
+  ...[1,2,3,4,5,6,7,8].map(count=>({
+    used:Array.from({length:count}, (_, index)=>index),
+    text:'; HEADER_BLOCK_START\n; HEADER_BLOCK_END\nG1 X1\nT0\nT7 ; unload\n; filament used [mm] = '
+      + Array.from({length:8},(_, index)=>index<count ? '1.0' : '0').join(',')+'\n'
+  })),
+  {used:[0,1,3], text:'; HEADER_BLOCK_START\n; filament: 1,4,2\n; HEADER_BLOCK_END\nG1 X1\nT0\nT1\n'
+                       + '; filament used [mm] = 100,200,0,300,0\n; filament_colour = #ffffff;#000000;#221100;#00ff00;#ff0000\n'},
+  {used:[1,4], text:'; HEADER_BLOCK_START\n; filament: 5,2\n; HEADER_BLOCK_END\nG1 X1\nT1\nT4\n; filament used [g] = 3,2\n'
+                    + '; filament_colour = #ff0000;#00ff00\n'},
+  {used:[2,7], text:'G1 X1\nMMU_CHANGE_TOOL_STANDALONE TOOL=7\nMMU_CHANGE_TOOL TOOL=2\n'},
+];
+for (const example of cases) {
+  browser.toolFixture = new File([example.text], 'colors.gcode');
+  const analyzed = await vm.runInContext('(async()=>{const data=await inspect(toolFixture);const mapping=suggestedMapping(data);return {tools:usedFilaments(data), mapping, fixed:await assemble(data).blob.text()};})()', browser);
+  assert.deepEqual([...analyzed.tools], example.used);
+  assert.deepEqual(Array.from(analyzed.mapping,item=>item.paint_index), example.used);
+  assert.ok(analyzed.fixed.endsWith('; referenced_tools = ' + example.used.join(',') + '\n'));
+  if (example.used.join(',') === '0,1,3') {
+    assert.match(analyzed.fixed,/^; filament: 1,4,2$/m);
+    assert.deepEqual(Array.from(analyzed.mapping,item=>item.paint_color), ['#ffffff','#000000','#00ff00']);
+  }
+  if (example.used.join(',') === '1,4') {
+    assert.deepEqual(Array.from(analyzed.mapping,item=>item.paint_color), ['#00ff00','#ff0000']);
+  }
+}
+console.log('Filament detection and ACE mapping verified for one through eight tools, sparse IDs and MMU changes.');

@@ -1,5 +1,12 @@
 # Änderungen am Kobra-Fixer für Orca
 
+## 0.5.1
+
+- Der Prüfbericht listet Anzahl, Werkzeugnummer, Material und Farbe aller tatsächlich verwendeten Filamente. Verbrauchswerte aus dem Slice haben Vorrang. Die ACE-Vorlage nutzt dieselben Werkzeuge.
+- Lückenhafte Werkzeugnummern wie T0, T1 und T3 behalten ihre ursprüngliche Zuordnung. Der Header behält die Reihenfolge der verwendeten Filamente, soweit sie der Slice angibt.
+
+- In OrcaMCP geslicte Platten mit 3, 6 und 8 Farben im echten Fixer-Tab geprüft. Anzahl, Werkzeugnummern und Farben stimmen mit dem Slice überein.
+
 ## 0.5.0
 
 - **Filamentauswahl korrigiert.** Der Fixer gleicht die Kopfangaben und Filamentlisten mit den tatsächlich verbrauchten Werkzeugen ab. Für den geprüften Fehlerfall werden aus acht konfigurierten Profilplätzen genau zwei passende PETG-Einträge. Werkzeuge mit lückenhaften Nummern behalten ihre Zuordnung. Druckbefehle bleiben unverändert.

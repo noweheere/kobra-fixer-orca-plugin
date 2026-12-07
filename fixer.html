@@ -47,6 +47,7 @@
 <div id="jobResults" class="job-results" hidden>
 <div id="report" class="findings" hidden>
 <h2 id="reportTitle" data-i18n>Prüfergebnis</h2>
+<h3 id="usedTitle"></h3><ul id="usedFilamentList"></ul>
 <h3 data-i18n>Inkompatible Metadaten</h3><ul id="changes"></ul>
 <h3 data-i18n>Rinkhals-Ergänzungen</h3><ul id="rinkhalsChanges"></ul>
 </div>
@@ -170,10 +171,11 @@ async function inspect(file, active = () => true, update = () => {}) {
     const bytes = line.bytes.subarray(prefix);
     const first = bytes[0];
     if (first === 71 || first === 77) gcode = true;
-    if (![59, 69, 84].includes(first)) continue;
+    if (![59, 69, 77, 84].includes(first)) continue;
     const head = decoder.decode(bytes.subarray(0, 96));
     if (first === 59 && !thumbnail && !interested.test(head)) continue;
     if (first === 69 && !/^EXCLUDE_OBJECT_(DEFINE|START) /.test(head)) continue;
+    if (first === 77 && !/^MMU_CHANGE_TOOL(?:_STANDALONE)?\s/.test(head)) continue;
     if (first === 84 && !/^T\d+(?:\s|;|$)/.test(head)) continue;
     const full = decoder.decode(bytes);
     const text = full.replace(/\r?\n$/, '');
@@ -215,7 +217,7 @@ async function inspect(file, active = () => true, update = () => {}) {
         } catch { /* Optional outlines can be supplied as an image. */ }
       }
     }
-    const tool = /^T(\d+)(?:\s|;|$)/.exec(text);
+    const tool = /^(?:T|MMU_CHANGE_TOOL(?:_STANDALONE)?\s+[^;]*?\bTOOL=)(\d+)(?:\s|;|$)/.exec(text);
     if (tool && Number.isSafeInteger(Number(tool[1]))) tools.add(Number(tool[1]));
     if (text === '; processed by MmuAcePatcher') aceMarker = record;
     const field = /^;[ \t]*([^:=]+?)[ \t]*([:=])[ \t]*(.*)$/.exec(text);
@@ -243,14 +245,37 @@ async function inspect(file, active = () => true, update = () => {}) {
     thumbnails, outlines, headerStart, headerEnd, firstThumbBlock, lastThumbBlock, aceMarker, newline, bom};
 }
 
-// Only prune positional lists when the live tool IDs stay index-compatible.
+function declaredFilaments(data) {
+  const values = data.fields.get('filament:') || [];
+  if (values.length !== 1 || !/^\s*[1-9]\d*(?:\s*,\s*[1-9]\d*)*\s*$/.test(values[0].value)) return [];
+  return [...new Set(values[0].value.split(',').map(value => Number(value.trim()) - 1))].filter(Number.isSafeInteger);
+}
+
 function usedFilaments(data) {
-  const usage = data.fields.get('filament used [mm]=') || [];
-  const lengths = usage.length === 1 ? usage[0].value.split(',').map(value => value.trim()) : [];
-  const positive = lengths.every(value => /^\d+(?:\.\d+)?$/.test(value))
-    ? lengths.flatMap((value, tool) => Number(value) > 0 ? [tool] : []) : [];
-  if (positive.length && (!data.tools.length || positive.every(tool => data.tools.includes(tool)))) return positive;
-  return data.tools;
+  const declared = declaredFilaments(data), consumed = new Set();
+  for (const unit of ['mm', 'cm3', 'g']) {
+    const usage = data.fields.get(`filament used [${unit}]=`) || [];
+    const amounts = usage.length === 1 ? usage[0].value.split(',').map(value => value.trim()) : [];
+    if (!amounts.length || !amounts.every(value => /^\d+(?:\.\d+)?$/.test(value))) continue;
+    const compact = declared.length === amounts.length && declared.some(tool => tool >= amounts.length);
+    amounts.forEach((value, index) => {
+      if (Number(value) > 0) consumed.add(compact ? declared[index] : index);
+    });
+  }
+  if (consumed.size) return [...consumed].sort((a,b) => a-b);
+  if (declared.length) return [...declared].sort((a,b) => a-b);
+  if (data.tools.length) return data.tools;
+  const type = data.fields.get('filament_type=')?.[0]?.value;
+  return type && !type.includes(';') ? [0] : [];
+}
+
+function filamentProfile(data, key, tool) {
+  const values = data.fields.get(key)?.[0]?.value.split(/;(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(value => value.trim());
+  if (!values?.length) return '';
+  if (values.length === 1 && key === 'filament_type=') return values[0];
+  const declared = declaredFilaments(data);
+  const compact = declared.length === values.length && declared.some(slot => slot >= values.length);
+  return values[compact ? declared.indexOf(tool) : tool] || '';
 }
 
 function assemble(data, options = {}) {
@@ -273,8 +298,10 @@ function assemble(data, options = {}) {
   };
   const used = usedFilaments(data);
   const sequential = used.length && used.every((tool, i) => tool === i);
+  const preferredOrder = declaredFilaments(data).filter(tool => used.includes(tool));
+  const order = [...preferredOrder, ...used.filter(tool => !preferredOrder.includes(tool))];
   let profileChanged = false;
-  if (headerEnd && used.length) profileChanged = putHeader('filament', used.map(tool => tool + 1).join(','));
+  if (headerEnd && used.length) profileChanged = putHeader('filament', order.map(tool => tool + 1).join(','));
   if (sequential) {
     const numeric = /^\d+(?:\.\d+)?$/;
     for (const key of ['filament_density', 'filament_diameter']) {
@@ -416,7 +443,6 @@ function aceMapping(data, input) {
       new Set(list.map(item => item?.ams_index)).size !== list.length) {
     throw Error('Jedes tatsächlich verwendete Werkzeug braucht genau einen eigenen ACE-Spulenplatz.');
   }
-  const materials = data.fields.get('filament_type=')?.[0]?.value.split(';').map(x => x.trim());
   const colour = value => {
     if (Array.isArray(value) && value.length === 3 &&
         value.every(channel => Number.isInteger(channel) && channel >= 0 && channel <= 255)) return value;
@@ -432,7 +458,7 @@ function aceMapping(data, input) {
         !paint || !spool) {
       throw Error(`ACE-Zuordnung für T${tool} unvollständig oder ungültig.`);
     }
-    const expected = materials?.length === 1 ? materials[0] : materials?.[tool];
+    const expected = filamentProfile(data, 'filament_type=', tool);
     if (expected && expected.toUpperCase() !== item.material_type.trim().toUpperCase()) {
       throw Error(`Material der ACE-Zuordnung passt für T${tool} nicht zur Datei.`);
     }
@@ -513,11 +539,9 @@ function outlinePreview(data) {
 }
 
 function suggestedMapping(data) {
-  const materials = data.fields.get('filament_type=')?.[0]?.value.split(';');
-  const colors = data.fields.get('filament_colour=')?.[0]?.value.split(';');
   return usedFilaments(data).map(tool => ({
-    paint_index:tool, ams_index:null, material_type:materials?.[tool] ?? (materials?.length === 1 ? materials[0] : ''),
-    paint_color:colors?.[tool] ?? '', ams_color:''
+    paint_index:tool, ams_index:null, material_type:filamentProfile(data, 'filament_type=', tool),
+    paint_color:filamentProfile(data, 'filament_colour=', tool), ams_color:''
   }));
 }
 
@@ -955,6 +979,17 @@ async function pngPayload(blob) {
     setMessage(reportTitle, applied ? 'Angewendete Fixes' : 'Prüfergebnis');
     changes.replaceChildren();
     rinkhalsChanges.replaceChildren();
+    const actual = usedFilaments(data);
+    const usedList = get('usedFilamentList');
+    usedList.replaceChildren();
+    setMessage(get('usedTitle'), `Verwendete Filamente (${actual.length})`);
+    if (!actual.length) row('Verwendete Filamente konnten nicht eindeutig ermittelt werden.', usedList);
+    for (const tool of actual) {
+      const material = filamentProfile(data, 'filament_type=', tool);
+      const color = filamentProfile(data, 'filament_colour=', tool);
+      const display = [material, /^#[0-9a-f]{6}$/i.test(color) ? color : ''].filter(Boolean).join(' · ');
+      row(display ? `Filament T${tool} · ${display}` : `Filament T${tool}`, usedList);
+    }
     for (const [key, {count,examples}] of data.removed) {
       const item = row(`${key} · ${count} ${applied ? 'entfernt' : 'inkompatible Zeile(n) gefunden'}`);
       const details = document.createElement('details');
@@ -1023,7 +1058,7 @@ async function pngPayload(blob) {
         if (current === ticket) updateProgress(scan, percent);
       });
       if (current !== ticket) return;
-      inspected = data; accessories.disabled = false; draft.disabled = !data.tools.length;
+      inspected = data; accessories.disabled = false; draft.disabled = !usedFilaments(data).length;
       try {
         const currentPlate = JSON.parse(data.fields.get('source_info:')?.[0]?.value || '{}').plate_index;
         if (Number.isSafeInteger(currentPlate) && currentPlate > 0) plate.value = currentPlate;

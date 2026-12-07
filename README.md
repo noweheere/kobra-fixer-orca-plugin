@@ -4,13 +4,13 @@ Ein Orca-Plugin mit eigenem Tab für den **Anycubic Kobra 3 Max mit Original-Fir
 
 > Community-Projekt eines Nichtprogrammierers, per Vibe Coding mit KI entwickelt. Unabhängig von Anycubic und OrcaSlicer.
 
-## Version 0.5.0
+## Version 0.5.1
 
 Das universelle Paket ist für Windows, macOS und Linux mit x86-64 oder ARM64 vorgesehen. Voraussetzung ist ein OrcaSlicer- oder OrcaMCP-Build ab 2.5.0 mit aktivierter Python-Plugin-Unterstützung und Pages-API. Das reine Python-Paket benötigt keine zusätzlichen Module. Details zur Plugin-Installation stehen in der [offiziellen Orca-Dokumentation](https://www.orcaslicer.com/wiki/plugins_getting_started/).
 
 Der Tab nutzt die gesamte Breite des Orca-Fensters. Bei Platz stehen Dateiprüfung, Vorschaubilder und Druckerbereich nebeneinander. In schmalen Fenstern wechseln die Bereiche in die nächste Zeile. Oben rechts speichert **Ansichtsgröße** die gewählte Skalierung von 90 bis 150 Prozent.
 
-![Kobra-Fixer-Tab mit Prüfbericht, Vorschauen und Druckstart in sechs Sprachen](screenshots/plugin-0.5.0-sprachen.png)
+![Kobra-Fixer-Tab mit Prüfbericht, Vorschauen und Druckstart in sechs Sprachen](screenshots/plugin-0.5.1-sprachen.png)
 
 [Release Notes und Änderungen seit 0.4.0](CHANGELOG.md)
 
@@ -46,7 +46,7 @@ Der Tab zeigt Fortschritt beim Lesen und Prüfen großer Dateien, beim ZIP-Expor
 
 ## G-Code, Vorschau und ACE
 
-- Der Prüfbericht zeigt entfernte Kommentare, die korrigierten Filamentangaben und Rinkhals-Ergänzungen. Druckbefehle und Originaldatei bleiben erhalten. Die Filamentliste und die ACE-Auswahl basieren auf dem Verbrauch beziehungsweise den Werkzeugen im G-Code. Bei lückenhaften Werkzeugnummern bleiben indexierte Profilwerte erhalten, damit etwa T4 weiterhin den richtigen Eintrag nutzt.
+- Der Prüfbericht listet die im Slice verbrauchten Filamente einzeln mit Werkzeugnummer, Material und Farbe. Die ACE-Vorlage verwendet dieselbe Liste. Druckbefehle und Originaldatei bleiben erhalten. Die Filamentliste und die ACE-Auswahl basieren auf dem Verbrauch beziehungsweise den Werkzeugen im G-Code. Bei lückenhaften Werkzeugnummern bleiben indexierte Profilwerte erhalten, damit etwa T4 weiterhin den richtigen Eintrag nutzt.
 - Bei vorhandener Orca-Draufsicht kann das Plugin sie aus einem passenden .gcode.3mf-Paket übernehmen. Alternativ erzeugt es eine schematische Ansicht aus den G-Code-Objektumrissen.
 - Für ACE kann der Tab Werkzeugnummern, Material und Druckfarben auslesen. Die tatsächlichen Spulenplätze und Spulenfarben stammen aus deiner Zuordnung. Wenn eine .acm-Datei erforderlich ist, verwende den ZIP-Export mit G-Code, .acm und .thumbs. Der direkte Upload überträgt G-Code allein.
 - Bei Moonraker mit zusätzlicher Anmeldung oder abweichendem Port den Dateiexport und die Rinkhals-Oberfläche verwenden.
@@ -63,4 +63,4 @@ Der Python-Test nutzt lokale OrcaMCP-, Moonraker- und Anycubic-LAN-Testendpunkte
 
 ## Orca Cloud Plugin Hub
 
-Der [Orca Cloud Plugin Hub](https://cloud.orcaslicer.com/p/326d38356d10) ist die Veröffentlichungsseite des Plugins. Die universelle Upload-Datei für Version 0.5.0 erzeugst du mit `python build.py --hub-dir dist`. Die Schritte für Hub-Versionen stehen in [PLUGIN-HUB.md](PLUGIN-HUB.md).
+Der [Orca Cloud Plugin Hub](https://cloud.orcaslicer.com/p/326d38356d10) ist die Veröffentlichungsseite des Plugins. Die universelle Upload-Datei für Version 0.5.1 erzeugst du mit `python build.py --hub-dir dist`. Die Schritte für Hub-Versionen stehen in [PLUGIN-HUB.md](PLUGIN-HUB.md).
