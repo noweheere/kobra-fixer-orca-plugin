@@ -1,0 +1,14 @@
+# Änderungen am Kobra-Fixer für Orca
+
+## 0.5.0
+
+- **Filamentauswahl korrigiert.** Der Fixer gleicht die Kopfangaben und Filamentlisten mit den tatsächlich verbrauchten Werkzeugen ab. Für den geprüften Fehlerfall werden aus acht konfigurierten Profilplätzen genau zwei passende PETG-Einträge. Werkzeuge mit lückenhaften Nummern behalten ihre Zuordnung. Druckbefehle bleiben unverändert.
+- **Upload geprüft.** Gesendet wird die mit **Datei fixen** erstellte Kopie. Moonraker-Uploads werden zurückgelesen und per SHA-256 abgeglichen. Dabei berücksichtigt der Fixer die bekannte Rinkhals-Vorverarbeitung. Der Upload allein startet keinen Druck.
+- **Druck starten.** Rinkhals/Moonraker startet den zuvor bestätigten Upload nach einem eigenen Bestätigungsschritt und einer Statusprüfung. Bei Original-Firmware erfolgt der Start am Drucker. Eine manuelle ACE-Zuordnung bleibt als Begleitdatei für den ZIP-Export verfügbar.
+- **Universelles Paket.** Eine Python-Datei für Windows, macOS und Linux mit x86-64 oder ARM64. Der Orca-Build braucht Python-Plugins und die Pages-API. Ältere WebViews können Orca-Draufsichten über einen Python-Fallback entpacken.
+- **Ansicht und Sprachen.** Der Tab nutzt die Fensterbreite, ordnet Bereiche auf schmalen Fenstern untereinander an und speichert 90, 100, 115, 130 oder 150 Prozent Ansichtsgröße. Druckvorschau und Draufsicht sowie die neuen Statusmeldungen sind in allen sechs Sprachen verfügbar.
+- **Projekt-Hinweis.** Der Tab und die Dokumentation weisen auf das als Vibe-Coding-Projekt eines Nichtprogrammierers entwickelte Community-Plugin hin.
+
+## 0.4.0
+
+Sprachwahl in Deutsch, Englisch, Ukrainisch, Polnisch, Französisch und Spanisch. Die App merkt sich die Sprache und übersetzt Berichte sowie Statusmeldungen.

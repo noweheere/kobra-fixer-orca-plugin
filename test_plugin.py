@@ -7,6 +7,7 @@ import tempfile
 import threading
 import types
 import zipfile
+import zlib
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from unittest.mock import patch
@@ -17,6 +18,10 @@ GCODE = b"; HEADER_BLOCK_START\n; HEADER_BLOCK_END\nG1 X1\n"
 PNG = base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+a0dQAAAAASUVORK5CYII=")
 identity = {"pid": os.getpid(), "port": 13618, "instance_id": "test-instance", "project": {"name": "Smoke"}}
 uploads = {}
+stored = {}
+starts = []
+printer_state = 'standby'
+corrupt = False
 stock_info = {"modelId": 20026, "ctrlType": "lan",
               "fileUploadurl": "http://192.168.10.45:18910/gcode_upload?s=LAN-TEST"}
 
@@ -42,11 +47,28 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/mcp":
             self.send_json(200, {"instance": identity})
             return
+        if self.path.startswith("/server/files/gcodes/"):
+            name = urlsplit(self.path).path.rsplit("/", 1)[-1]
+            data = stored[name]
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+            return
+        if self.path == "/printer/objects/query?print_stats":
+            self.send_json(200, {"result": {"status": {"print_stats": {"state": printer_state}}}})
+            return
         assert urlsplit(self.path).path == "/server/files/metadata"
         name, = parse_qs(urlsplit(self.path).query)["filename"]
-        self.send_json(200, {"result": {"filename": name, "size": uploads[name]}})
+        self.send_json(200, {"result": {"filename": name, "size": len(stored[name])}})
 
     def do_POST(self):
+        if urlsplit(self.path).path == "/printer/print/start":
+            name, = parse_qs(urlsplit(self.path).query)["filename"]
+            assert name in stored
+            starts.append(name)
+            self.send_json(200, {"result": "ok"})
+            return
         body = self.rfile.read(int(self.headers["Content-Length"]))
         if self.path == "/mcp":
             request = json.loads(body)
@@ -70,6 +92,8 @@ class Handler(BaseHTTPRequestHandler):
         assert b'name="print"\r\n\r\nfalse' in body and GCODE in body
         name = body.split(b'filename="', 1)[1].split(b'"', 1)[0].decode()
         uploads[name] = len(GCODE)
+        fixed = GCODE.replace(b"G1 X1", b"G1 X2") if corrupt else GCODE
+        stored[name] = b"; processed by MmuAcePatcher\n" + fixed + b"; referenced_tools = 0\n"
         self.send_json(201, {"result": {"item": {"root": "gcodes", "path": name, "size": len(GCODE)},
                                       "print_started": False, "print_queued": False}})
 
@@ -127,6 +151,14 @@ with tempfile.TemporaryDirectory() as temporary, HTTPServer(("127.0.0.1", 0), Ha
         assert received.wait(5)
         return replies[identifier]
 
+    assert call(31, "get_scale")["result"] is None
+    assert call(32, "set_scale", scale="130")["result"] == "130"
+    assert call(33, "get_scale")["result"] == "130"
+    assert call(34, "set_scale", scale="255")["error"]
+    compressor = zlib.compressobj(wbits=-zlib.MAX_WBITS)
+    packed = base64.b64encode(compressor.compress(PNG) + compressor.flush()).decode()
+    assert base64.b64decode(call(35, "inflate_top", bytes=packed, size=len(PNG))["result"]) == PNG
+    assert call(36, "inflate_top", bytes=packed, size=len(PNG) - 1)["error"]
     assert call(23, "get_language")["result"] is None
     for locale in ("de", "en", "uk", "pl", "fr", "es"):
         assert call(24, "set_language", locale=locale)["result"] == locale
@@ -150,17 +182,32 @@ with tempfile.TemporaryDirectory() as temporary, HTTPServer(("127.0.0.1", 0), Ha
         assert base64.b64decode(call(2, "read", revision=info["revision"], offset=0)["result"]) == GCODE
         assert base64.b64decode(call(3, "top", revision=info["revision"])["result"]) == PNG
         assert "error" in call(4, "read", revision="stale", offset=0)
-        assert "error" in call(5, "begin", name="probe.gcode", size=len(GCODE), printer="8.8.8.8")
-        token = call(6, "begin", name="probe.gcode", size=len(GCODE), printer="192.168.10.44", mode="moonraker")["result"]
+        assert "error" in call(5, "begin", name="probe.kobra-fixed.gcode", size=len(GCODE), printer="8.8.8.8")
+        token = call(6, "begin", name="probe.kobra-fixed.gcode", size=len(GCODE), printer="192.168.10.44", mode="moonraker")["result"]
         assert "error" in call(7, "finish", token=token)
         assert call(8, "chunk", token=token, bytes=base64.b64encode(GCODE).decode())["result"] == len(GCODE)
-        assert call(9, "finish", token=token)["result"]["name"] in uploads
+        assert "error" in call(37, "start_print", token=token)
+        assert not starts
+        uploaded = call(9, "finish", token=token)["result"]
+        assert uploaded["name"] in uploads
+        assert not starts
+        assert call(38, "start_print", token=uploaded["start_token"])["result"] == uploaded["name"]
+        assert starts == [uploaded["name"]]
+        assert "error" in call(39, "start_print", token=uploaded["start_token"])
+        assert "error" in call(40, "begin", name="original.gcode", size=len(GCODE), printer="192.168.10.44", mode="moonraker")
+        corrupt = True
+        token = call(41, "begin", name="probe.kobra-fixed.gcode", size=len(GCODE), printer="192.168.10.44", mode="moonraker")["result"]
+        call(42, "chunk", token=token, bytes=base64.b64encode(GCODE).decode())
+        assert "andere Dateidaten" in call(43, "finish", token=token)["error"]
+        assert len(starts) == 1
+        corrupt = False
+        del progress[:-4]
         assert [event["stage"] for event in progress] == ["detect", "transfer", "response", "verify"]
         assert call(15, "probe", printer="192.168.10.44")["result"] == "moonraker"
         stock_probe = call(16, "probe", printer="192.168.10.45")
         assert stock_probe["result"] == "stock" and "LAN-TEST" not in repr(stock_probe)
         progress.clear()
-        token = call(17, "begin", name="probe.gcode", size=len(GCODE), printer="192.168.10.45", mode="stock")["result"]
+        token = call(17, "begin", name="probe.kobra-fixed.gcode", size=len(GCODE), printer="192.168.10.45", mode="stock")["result"]
         call(18, "chunk", token=token, bytes=base64.b64encode(GCODE).decode())
         stock = call(19, "finish", token=token)["result"]
         assert stock["mode"] == "stock" and stock["name"] in uploads

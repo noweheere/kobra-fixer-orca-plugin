@@ -8,9 +8,18 @@
 </head>
 <body>
 <main>
-<header>
+<header class="page-header">
 <div><h1>Kobra-Fixer</h1>
 <p data-i18n>G-Code für den Anycubic Kobra 3 Max prüfen, reparieren und in den Druckerspeicher übertragen.</p></div>
+<div class="page-controls">
+<label class="scale-picker"><span data-i18n>Ansichtsgröße</span>
+<select id="viewScale">
+<option value="90">90 %</option>
+<option value="100" selected>100 %</option>
+<option value="115">115 %</option>
+<option value="130">130 %</option>
+<option value="150">150 %</option>
+</select></label>
 <details class="language-picker" id="languagePicker">
 <summary data-i18n>Sprache</summary>
 <div class="language-options" role="group" aria-label="Sprache" data-i18n-attrs="aria-label">
@@ -23,8 +32,10 @@
 </div>
 <output id="languageStatus" aria-live="polite"></output>
 </details>
+</div>
 </header>
-<section aria-labelledby="jobTitle">
+<div class="workspace">
+<section class="job-panel" aria-labelledby="jobTitle">
 <h2 id="jobTitle" data-i18n>Druckdatei prüfen</h2>
 <div class="actions"><button id="recentExport" type="button" class="primary" data-i18n>Geslicte Platte aus Orca wählen</button></div>
 <output id="recentState" aria-live="polite"></output>
@@ -33,11 +44,16 @@
 <span class="file-picker"><input id="file" type="file" accept=".gcode"><span class="file-picker-button" data-i18n aria-hidden="true">Datei auswählen</span><span class="file-name" id="fileName" data-i18n aria-hidden="true">Keine Datei ausgewählt</span></span>
 <output id="status" aria-live="polite" data-i18n>Wähle die geslicte Platte oder eine Datei.</output>
 <progress id="scanProgress" max="100" aria-label="Dateiprüfung" hidden data-i18n-attrs="aria-label"></progress>
-<figure id="filePreview" hidden><img id="filePreviewImage" alt="Druckvorschau" data-i18n-attrs="alt"><figcaption id="filePreviewCaption"></figcaption></figure>
+<div id="jobResults" class="job-results" hidden>
 <div id="report" class="findings" hidden>
 <h2 id="reportTitle" data-i18n>Prüfergebnis</h2>
 <h3 data-i18n>Inkompatible Metadaten</h3><ul id="changes"></ul>
 <h3 data-i18n>Rinkhals-Ergänzungen</h3><ul id="rinkhalsChanges"></ul>
+</div>
+<div id="previews" class="previews" hidden>
+<figure id="filePreview" hidden><img id="filePreviewImage" alt="Druckvorschau" data-i18n-attrs="alt"><figcaption id="filePreviewCaption"></figcaption></figure>
+<figure id="topPreview" hidden><img id="topPreviewImage" alt="Draufsicht der Platte" data-i18n-attrs="alt"><figcaption data-i18n>Draufsicht der Platte</figcaption></figure>
+</div>
 </div>
 <div class="actions">
 <button id="fix" class="primary" disabled data-i18n>Datei fixen</button>
@@ -46,7 +62,7 @@
 </div>
 <output id="zipStatus" aria-live="polite"></output>
 <progress id="zipProgress" max="100" aria-label="ZIP-Erstellung" hidden data-i18n-attrs="aria-label"></progress>
-<details><summary data-i18n>Orca-Paket, Vorschau und ACE</summary>
+<details class="accessory-panel"><summary data-i18n>Orca-Paket, Vorschau und ACE</summary>
 <fieldset id="accessories" disabled>
 <label for="preview" data-i18n>Druckvorschau (optional)</label><span class="file-picker"><input id="preview" type="file" accept="image/*"><span class="file-picker-button" data-i18n aria-hidden="true">Datei auswählen</span><span class="file-name" id="previewName" data-i18n aria-hidden="true">Keine Datei ausgewählt</span></span>
 <label for="orcaArchive" data-i18n>Passendes Orca-Paket (.gcode.3mf, optional)</label><span class="file-picker"><input id="orcaArchive" type="file" accept=".3mf" aria-describedby="archiveStatus"><span class="file-picker-button" data-i18n aria-hidden="true">Datei auswählen</span><span class="file-name" id="orcaArchiveName" data-i18n aria-hidden="true">Keine Datei ausgewählt</span></span>
@@ -60,21 +76,21 @@
 <p id="mappingHelp" data-i18n>Je Werkzeug: paint_index (T-Nummer), ams_index (Spulenplatz, ab 0), material_type, paint_color und ams_color. Spulenplatz und Spulenfarbe am ACE prüfen.</p>
 </fieldset></details>
 </section>
-<section aria-labelledby="uploadTitle">
+<section class="printer-panel" aria-labelledby="uploadTitle">
 <h2 id="uploadTitle" data-i18n>An den Drucker senden</h2>
-<p data-i18n>Der Fixer erkennt Moonraker oder Anycubic LAN am gewählten Drucker. Ein Upload speichert die Datei. Druckstart erfolgt separat am Drucker.</p>
+<p data-i18n>Der Fixer erkennt Moonraker oder Anycubic LAN am gewählten Drucker. Ein Upload speichert die gefixte Datei. Mit Moonraker kannst du den Druck danach separat bestätigen.</p>
 <label for="printerHost" data-i18n>Druckeradresse (private IPv4)</label>
 <div class="actions">
 <input id="printerHost" type="text" inputmode="decimal" autocomplete="off" placeholder="z. B. 192.168.1.50" aria-describedby="printerDetection" data-i18n-attrs="placeholder">
 <button id="detectPrinter" type="button" data-i18n>Aus Orca übernehmen</button>
 </div>
 <output id="printerDetection" aria-live="polite"></output>
-<label for="firmwareMode" data-i18n>Reparaturmodus</label>
+<div class="firmware-field"><label for="firmwareMode" data-i18n>Reparaturmodus</label>
 <select id="firmwareMode">
 <option value="auto" selected data-i18n>Automatisch</option>
 <option value="stock" data-i18n>Original-Firmware</option>
 <option value="moonraker">Rinkhals / Moonraker</option>
-</select>
+</select></div>
 <div class="actions"><button id="upload" class="primary" disabled data-i18n>In den Druckerspeicher hochladen</button></div>
 <div id="uploadConfirm" hidden>
 <p id="uploadPrompt"></p>
@@ -82,7 +98,15 @@
 </div>
 <output id="uploadStatus" aria-live="polite"></output>
 <progress id="uploadProgress" max="100" aria-label="Drucker-Upload" hidden data-i18n-attrs="aria-label"></progress>
+<div class="actions"><button id="startPrint" class="primary" type="button" disabled data-i18n>Druck starten</button></div>
+<div id="printConfirm" class="confirmation" hidden>
+<p id="printPrompt"></p>
+<div class="actions"><button id="printYes" class="primary" type="button" data-i18n>Druckstart bestätigen</button><button id="printNo" type="button" data-i18n>Abbrechen</button></div>
+</div>
+<output id="printStatus" aria-live="polite"></output>
 </section>
+</div>
+<footer><small data-i18n>Community-Projekt eines Nichtprogrammierers, per Vibe Coding mit KI entwickelt. Unabhängig von Anycubic und OrcaSlicer.</small></footer>
 </main>
 <script id="localization">/* ORCA_FIXER_LOCALIZATION */</script>
 <script id="filter">
@@ -92,9 +116,25 @@ const rejected = new Set(['filament_adaptive_volumetric_speed', 'filament_adhesi
   'filament_change_length', 'filament_change_length_nc', 'filament_colour_type']);
 const interested = /^;[ \t]*(?:HEADER_BLOCK_(?:START|END)|THUMBNAIL_BLOCK_(?:START|END)|thumbnail (?:begin|end)|generated by|Original slicer:|filament\b|filament_|bed_temperature_formula\b|printable_area\b|printer_model\b|exclude_object:|model_instances:|source_info:|referenced_tools\b|processed by MmuAcePatcher)/;
 
+// Read streams on WebViews that expose a reader without async iteration.
+async function* streamChunks(stream) {
+  const reader = stream.getReader();
+  let finished = false;
+  try {
+    while (true) {
+      const {done, value} = await reader.read();
+      if (done) { finished = true; break; }
+      yield value;
+    }
+  } finally {
+    if (!finished) await reader.cancel().catch(() => {});
+    reader.releaseLock();
+  }
+}
+
 async function* fileLines(file) {
   let offset = 0, pending = new Uint8Array();
-  for await (const chunk of file.stream()) {
+  for await (const chunk of streamChunks(file.stream())) {
     if (chunk.includes(0)) throw Error('Binärdatei erkannt. Bitte exportierten G-Code auswählen.');
     const bytes = pending.length ? new Uint8Array(pending.length + chunk.length) : chunk;
     if (pending.length) { bytes.set(pending); bytes.set(chunk, pending.length); }
@@ -203,20 +243,19 @@ async function inspect(file, active = () => true, update = () => {}) {
     thumbnails, outlines, headerStart, headerEnd, firstThumbBlock, lastThumbBlock, aceMarker, newline, bom};
 }
 
+// Only prune positional lists when the live tool IDs stay index-compatible.
+function usedFilaments(data) {
+  const usage = data.fields.get('filament used [mm]=') || [];
+  const lengths = usage.length === 1 ? usage[0].value.split(',').map(value => value.trim()) : [];
+  const positive = lengths.every(value => /^\d+(?:\.\d+)?$/.test(value))
+    ? lengths.flatMap((value, tool) => Number(value) > 0 ? [tool] : []) : [];
+  if (positive.length && (!data.tools.length || positive.every(tool => data.tools.includes(tool)))) return positive;
+  return data.tools;
+}
+
 function assemble(data, options = {}) {
-  const {file, fields, headerEnd, newline, tools} = data;
+  const {file, fields, headerEnd, newline} = data;
   const edits = [...data.edits], fixes = [], insertions = new Map(), missingHeader = [];
-  if (options.stockOnly) {
-    if (options.previewOnly) return {fixes};
-    const fragments = [];
-    let offset = 0;
-    for (const edit of edits) {
-      fragments.push(file.slice(offset, edit.start));
-      offset = edit.end;
-    }
-    fragments.push(file.slice(offset));
-    return {blob:edits.length ? new Blob(fragments) : file, fixes, sidecars:new Map(), changed:edits.length > 0};
-  }
   const records = key => fields.get(key) || [];
   const unique = key => records(key).length === 1 ? records(key)[0] : undefined;
   const withinHeader = key => records(key).filter(r => headerEnd && r.start < headerEnd.start);
@@ -232,6 +271,48 @@ function assemble(data, options = {}) {
     for (const duplicate of duplicates) edits.push({...duplicate, value:''});
     return !first || first.text !== text || duplicates.length > 0;
   };
+  const used = usedFilaments(data);
+  const sequential = used.length && used.every((tool, i) => tool === i);
+  let profileChanged = false;
+  if (headerEnd && used.length) profileChanged = putHeader('filament', used.map(tool => tool + 1).join(','));
+  if (sequential) {
+    const numeric = /^\d+(?:\.\d+)?$/;
+    for (const key of ['filament_density', 'filament_diameter']) {
+      const [record] = withinHeader(key + ':');
+      const values = record?.value.split(',').map(value => value.trim());
+      if (values?.length >= used.length && values.every(value => numeric.test(value)) && values.length !== used.length) {
+        write(record, `; ${key}: ${values.slice(0, used.length).join(',')}`);
+        profileChanged = true;
+      }
+    }
+    for (const key of ['filament_type', 'filament_colour', 'filament_ids', 'filament_settings_id']) {
+      const record = unique(key + '=');
+      if (!record) continue;
+      const values = record.value.split(/;(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(value => value.trim());
+      const projected = values.length >= used.length ? values.slice(0, used.length)
+        : key === 'filament_type' && values.length === 1 ? used.map(() => values[0]) : null;
+      if (projected?.every(Boolean) && projected.join(';') !== values.join(';')) {
+        write(record, `; ${key} = ${projected.join(';')}`);
+        profileChanged = true;
+      }
+    }
+    for (const unit of ['mm', 'cm3', 'g']) {
+      const key = `filament used [${unit}]`;
+      const record = unique(key + '=');
+      const values = record?.value.split(',').map(value => value.trim());
+      if (values?.length > used.length && values.every(value => numeric.test(value)) &&
+          values.slice(used.length).every(value => Number(value) === 0)) {
+        write(record, `; ${key} = ${values.slice(0, used.length).join(', ')}`);
+        profileChanged = true;
+      }
+    }
+  }
+  if (profileChanged) fixes.push(`Filamentangaben für ${used.map(tool => 'T' + tool).join(', ')} abgeglichen.`);
+  if (headerEnd && missingHeader.length) {
+    insert(headerEnd.start, missingHeader.splice(0).join(newline) + newline);
+  }
+  if (options.stockOnly) return finish(new Map());
+
   const slicer = unique('slicer');
   const generated = slicer && /^; generated by OrcaMCP (\d+\.\d+\.\d+)\S*( on .+)$/.exec(slicer.text);
   if (generated) {
@@ -254,29 +335,6 @@ function assemble(data, options = {}) {
         software_version:software.replace(/^OrcaMCP /, 'OrcaSlicer ')};
       if (putHeader('source_info', JSON.stringify(info))) fixes.push('Objektliste für das Druckerdisplay eingetragen.');
     }
-  }
-  const usage = unique('filament used [mm]=');
-  const lengths = usage?.value.split(',').map(x => x.trim());
-  if (headerEnd && withinHeader('filament:').length === 1 && withinHeader('filament:')[0].value.trim() === '1' &&
-      lengths?.every(x => /^\d+(?:\.\d+)?$/.test(x))) {
-    const used = lengths.flatMap((x,i) => Number(x) > 0 ? [i] : []);
-    if (used.length === 1) {
-      for (const key of ['filament_density', 'filament_diameter']) {
-        const [record] = withinHeader(key + ':');
-        const values = record?.value.split(',').map(x => x.trim());
-        if (values?.length > 1 && values.length === lengths.length && values.every(x => /^\d+(?:\.\d+)?$/.test(x))) {
-          write(record, `; ${key}: ${values[used[0]]}`);
-          fixes.push(`${key} aus Filamentslot ${used[0] + 1} übernommen.`);
-        }
-      }
-    }
-  }
-  const material = unique('filament_type=');
-  const materials = material?.value.split(';').map(x => x.trim());
-  if (materials?.length > 1 && tools.length && materials[tools[0]] &&
-      tools.every(tool => materials[tool] === materials[tools[0]])) {
-    write(material, `; filament_type = ${materials[tools[0]]}`);
-    fixes.push(`Materialanzeige auf ${materials[tools[0]]} gesetzt.`);
   }
   if (missingHeader.length) insert(headerEnd.start, missingHeader.join(newline) + newline);
 
@@ -305,14 +363,15 @@ function assemble(data, options = {}) {
   addImage(options.top, '512x512', true);
 
   const sidecars = new Map();
-  if (tools.length > 1 || options.mapping) {
-    const reference = `; referenced_tools = ${tools.join(',')}`;
-    const [first, ...duplicates] = records('referenced_tools=');
-    if (first) write(first, reference);
-    else insert(file.size, newline + reference + newline);
+  if (used.length) {
+    const reference = `; referenced_tools = ${used.join(',')}`;
+    const refs = records('referenced_tools=');
+    const first = refs.find(record => record.end === file.size && record.text === reference);
+    const duplicates = refs.filter(record => record !== first);
+    if (!first) insert(file.size, newline + reference + newline);
     for (const record of duplicates) edits.push({...record, value:''});
     if (!first || first.text !== reference || duplicates.length) {
-      fixes.push(`Verwendete Werkzeuge eingetragen: ${tools.map(tool => 'T' + tool).join(', ')}.`);
+      fixes.push(`Verwendete Werkzeuge eingetragen: ${used.map(tool => 'T' + tool).join(', ')}.`);
     }
   }
   if (options.mapping) {
@@ -328,26 +387,31 @@ function assemble(data, options = {}) {
   for (const [size, image] of [['230x110', options.preview], ['32x32', options.small], ['512x512', options.top]]) {
     if (image) sidecars.set(size, image.blob);
   }
-  if (options.previewOnly) return {fixes};
-  for (const [offset, value] of insertions) edits.push({start:offset, end:offset, value});
-  if (!edits.length) return {blob:file, fixes, sidecars, changed:false};
-  edits.sort((a,b) => a.start - b.start || a.end - b.end);
-  const parts = [];
-  let cursor = 0;
-  for (const edit of edits) {
-    if (edit.start < cursor) throw Error('Überlappende Änderungen in der Datei.');
-    if (edit.start > cursor) parts.push(file.slice(cursor, edit.start));
-    if (edit.value) parts.push(encoder.encode(edit.value));
-    cursor = edit.end;
+  return finish(sidecars);
+
+  function finish(sidecars) {
+    if (options.previewOnly) return {fixes};
+    for (const [offset, value] of insertions) edits.push({start:offset, end:offset, value});
+    if (!edits.length) return {blob:file, fixes, sidecars, changed:false};
+    edits.sort((a,b) => a.start - b.start || a.end - b.end);
+    const parts = [];
+    let cursor = 0;
+    for (const edit of edits) {
+      if (edit.start < cursor) throw Error('Überlappende Änderungen in der Datei.');
+      if (edit.start > cursor) parts.push(file.slice(cursor, edit.start));
+      if (edit.value) parts.push(encoder.encode(edit.value));
+      cursor = edit.end;
+    }
+    parts.push(file.slice(cursor));
+    return {blob:new Blob(parts, {type:'application/octet-stream'}), fixes, sidecars, changed:true};
   }
-  parts.push(file.slice(cursor));
-  return {blob:new Blob(parts, {type:'application/octet-stream'}), fixes, sidecars, changed:true};
 }
 
 function aceMapping(data, input) {
+  const tools = usedFilaments(data);
   const requested = JSON.parse(input);
   const list = Array.isArray(requested) ? requested : requested?.ams_box_mapping;
-  if (!Array.isArray(list) || !data.tools.length || list.length !== data.tools.length ||
+  if (!Array.isArray(list) || !tools.length || list.length !== tools.length ||
       new Set(list.map(item => item?.paint_index)).size !== list.length ||
       new Set(list.map(item => item?.ams_index)).size !== list.length) {
     throw Error('Jedes tatsächlich verwendete Werkzeug braucht genau einen eigenen ACE-Spulenplatz.');
@@ -360,7 +424,7 @@ function aceMapping(data, input) {
       return value.replace(/^#/, '').match(/../g).map(channel => parseInt(channel, 16));
     }
   };
-  return data.tools.map(tool => {
+  return tools.map(tool => {
     const item = list.find(entry => entry?.paint_index === tool);
     const paint = colour(item?.paint_color), spool = colour(item?.ams_color);
     if (!item || !Number.isSafeInteger(item.ams_index) || item.ams_index < 0 ||
@@ -377,8 +441,24 @@ function aceMapping(data, input) {
       ams_color:spool};
   });
 }
+async function loadPreview(source) {
+  if (typeof createImageBitmap === 'function') {
+    try { return await createImageBitmap(source); } catch { /* Try the WebView's image decoder. */ }
+  }
+  const image = new Image();
+  const url = URL.createObjectURL(source);
+  try {
+    await new Promise((resolve, reject) => {
+      image.onload = resolve;
+      image.onerror = () => reject(Error('PNG konnte nicht erstellt werden.'));
+      image.src = url;
+    });
+    return image;
+  } finally { URL.revokeObjectURL(url); }
+}
+
 async function renderPng(source, width, height) {
-  const bitmap = await createImageBitmap(source);
+  const bitmap = await loadPreview(source);
   try {
     const canvas = document.createElement('canvas');
     canvas.width = width; canvas.height = height;
@@ -389,7 +469,7 @@ async function renderPng(source, width, height) {
     const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
     if (!blob) throw Error('PNG konnte nicht erstellt werden.');
     return await pngPayload(blob);
-  } finally { bitmap.close(); }
+  } finally { bitmap.close?.(); }
 }
 
 function embeddedImage(thumbnail) {
@@ -435,7 +515,7 @@ function outlinePreview(data) {
 function suggestedMapping(data) {
   const materials = data.fields.get('filament_type=')?.[0]?.value.split(';');
   const colors = data.fields.get('filament_colour=')?.[0]?.value.split(';');
-  return data.tools.map(tool => ({
+  return usedFilaments(data).map(tool => ({
     paint_index:tool, ams_index:null, material_type:materials?.[tool] ?? (materials?.length === 1 ? materials[0] : ''),
     paint_color:colors?.[tool] ?? '', ams_color:''
   }));
@@ -507,7 +587,7 @@ async function zipFiles(entries, update = () => {}) {
 
 
 
-async function orcaTopFromArchive(file, plate) {
+async function orcaTopFromArchive(file, plate, inflate) {
   const fail = message => Error('Orca-Paket: ' + message);
   const read = async (start, length) => {
     if (start < 0 || length < 0 || start + length > file.size) throw fail('ZIP-Daten liegen außerhalb der Datei.');
@@ -550,11 +630,18 @@ async function orcaTopFromArchive(file, plate) {
       if (local.getUint32(0, true) !== 0x04034b50) throw fail('ZIP-Dateikopf beschädigt.');
       const start = localOffset + 30 + local.getUint16(26, true) + local.getUint16(28, true);
       if (start + packed > offset) throw fail('ZIP-Bilddaten sind unvollständig.');
-      let stream = file.slice(start, start + packed).stream();
-      if (method === 8) stream = stream.pipeThrough(new DecompressionStream('deflate-raw'));
+      const compressed = file.slice(start, start + packed);
+      let stream = compressed.stream();
+      if (method === 8) {
+        let decoder;
+        try { decoder = new DecompressionStream('deflate-raw'); } catch { /* Older WebKit builds. */ }
+        if (decoder) stream = stream.pipeThrough(decoder);
+        else if (inflate) stream = (await inflate(compressed, unpacked)).stream();
+        else throw fail('Das Vorschaubild verwendet ein nicht unterstütztes ZIP-Format.');
+      }
       const chunks = [];
       let actual = 0, crc = 0xffffffff;
-      for await (const chunk of stream) {
+      for await (const chunk of streamChunks(stream)) {
         actual += chunk.length;
         if (actual > unpacked) throw fail('Vorschaubild größer als im ZIP angegeben.');
         for (const byte of chunk) crc = (crc >>> 8) ^ crcTable[(crc ^ byte) & 255];
@@ -650,6 +737,35 @@ async function pngPayload(blob) {
       setMessage(get('languageStatus'), 'Sprachauswahl konnte nicht gespeichert werden.');
     });
   }
+  const scale = get('viewScale');
+  const scaleOptions = ['90', '100', '115', '130', '150'];
+  let scaleChanged = false;
+  function applyScale(value) {
+    if (!scaleOptions.includes(value)) return;
+    scale.value = value;
+    document.documentElement.dataset.scale = value;
+    try { localStorage.setItem('kobra-fixer-scale', value); } catch {}
+  }
+  let initialScale;
+  try { initialScale = localStorage.getItem('kobra-fixer-scale'); } catch {}
+  applyScale(scaleOptions.includes(initialScale) ? initialScale : '100');
+  scale.onchange = () => {
+    scaleChanged = true;
+    applyScale(scale.value);
+    if (embedded) void orcaRequest('set_scale', {scale:scale.value}, 4000).catch(() => {});
+  };
+  if (embedded) {
+    orcaRequest('get_scale', {}, 4000).then(value => {
+      if (!scaleChanged) applyScale(value);
+    }).catch(() => {});
+  }
+
+  async function inflateWithOrca(blob, size) {
+    const {base64} = await pngPayload(blob);
+    const decoded = await orcaRequest('inflate_top', {bytes:base64, size});
+    return new Blob([Uint8Array.from(atob(decoded), c => c.charCodeAt(0))], {type:'image/png'});
+  }
+
   async function sendWithOrca(job, printer, mode) {
     const token = await orcaRequest('begin', {name:job.name, size:job.blob.size, printer, mode});
     try {
@@ -663,7 +779,7 @@ async function pngPayload(blob) {
       }
       return await orcaRequest('finish', {token}, 600000, ({stage, percent}) => {
         const labels = {detect:'Verbindung und Firmware werden geprüft', transfer:'Datei wird an den Drucker übertragen',
-          response:'Warte auf die Antwort des Druckers', verify:'Dateiname und Größe werden bei Moonraker geprüft'};
+          response:'Warte auf die Antwort des Druckers', verify:'Datei wird vom Drucker zurückgelesen und geprüft'};
         showUploadProgress(labels[stage] || 'Upload läuft', percent);
       });
     } catch (error) {
@@ -673,29 +789,47 @@ async function pngPayload(blob) {
   }
 
 
-  let previewUrl, capturedTop, confirmation;
+  const previewUrls = new Map();
+  let capturedTop, confirmation, uploaded, starting = false;
   let inspected, result, plan, ticket = 0, revision = 0, sending = false, packing = false;
 
-  function showFilePreview(image, caption = '') {
-    const figure = get('filePreview'), tag = get('filePreviewImage');
-    if (previewUrl) URL.revokeObjectURL(previewUrl);
-    previewUrl = image ? URL.createObjectURL(image) : undefined;
-    if (previewUrl) tag.src = previewUrl;
-    else tag.removeAttribute('src');
+  function setPreview(id, image) {
+    const tag = get(id + 'Image');
+    const previous = previewUrls.get(id);
+    if (previous) URL.revokeObjectURL(previous);
+    previewUrls.delete(id);
+    if (image) {
+      const url = URL.createObjectURL(image);
+      previewUrls.set(id, url);
+      tag.src = url;
+    } else tag.removeAttribute('src');
+    get(id).hidden = !image;
+  }
+  function showFilePreview(image, caption = '', topImage) {
+    setPreview('filePreview', image);
+    setPreview('topPreview', topImage);
+    get('previews').hidden = !image && !topImage;
     setMessage(get('filePreviewCaption'), caption);
-    figure.hidden = !previewUrl;
   }
 
+  const startPrint = get('startPrint'), printConfirm = get('printConfirm'), printStatus = get('printStatus');
   function refresh() {
+    const matched = uploaded && uploaded.job === result && uploaded.printer === host.value.trim() && networkMode === 'moonraker';
+    if (!matched) {
+      if (uploaded) setMessage(printStatus, '');
+      uploaded = null;
+      printConfirm.hidden = true;
+    }
+    startPrint.disabled = !(matched && !sending && !starting);
     const ready = result;
-    fix.disabled = !(plan && !result && !sending);
+    fix.disabled = !(plan && !result && !sending && !starting);
     save.disabled = !ready;
     saveZip.disabled = !(ready && result.sidecars.size && !packing);
-    upload.disabled = !(embedded && ready && ['moonraker','stock'].includes(networkMode) && result.mode === networkMode && result.blob.size <= maxUpload && !inspected?.aceMarker && !result.sidecars.has('.acm') && !sending);
+    upload.disabled = !(embedded && ready && ['moonraker','stock'].includes(networkMode) && result.mode === networkMode && result.blob.size <= maxUpload && !result.sidecars.has('.acm') && !sending && !starting);
   }
   if (!embedded) setMessage(uploadStatus, 'Der Drucker-Upload steht im Orca-Tab zur Verfügung.');
   async function detectHost(force = false) {
-    if (!embedded || sending || confirmation || (manualHost && !force)) return;
+    if (!embedded || sending || starting || confirmation || (manualHost && !force)) return;
     if (force) manualHost = false;
     if (!lookup) {
       setMessage(detectionStatus, 'Druckeradresse wird aus Orca gelesen …');
@@ -778,7 +912,7 @@ async function pngPayload(blob) {
 
   async function build() {
     const current = ++revision, data = inspected;
-    result = null; plan = null; confirmation = null; uploadConfirm.hidden = true; report.hidden = true; changes.replaceChildren(); rinkhalsChanges.replaceChildren(); refresh();
+    result = null; plan = null; confirmation = null; uploadConfirm.hidden = true; report.hidden = true; get('jobResults').hidden = true; changes.replaceChildren(); rinkhalsChanges.replaceChildren(); refresh();
     if (!data) return;
     setMessage(status, 'Mögliche Reparaturen werden ermittelt …');
     try {
@@ -792,7 +926,7 @@ async function pngPayload(blob) {
       if (!stockOnly && archiveFile.files[0]) {
         setMessage(archiveStatus, 'Orca-Paket wird gelesen …');
         try {
-          archive = await orcaTopFromArchive(archiveFile.files[0], plateIndex);
+          archive = await orcaTopFromArchive(archiveFile.files[0], plateIndex, embedded ? inflateWithOrca : undefined);
           archiveMessage = `Original-Draufsicht für Platte ${plateIndex} wird verwendet.`;
         } catch (error) {
           archiveMessage = [error.message, 'Die übrigen Fixes bleiben verfügbar.'];
@@ -802,7 +936,7 @@ async function pngPayload(blob) {
       if (current !== revision) return;
       setMessage(archiveStatus, archiveMessage);
       const embedded = data.thumbnails.some(image => !image.top);
-      showFilePreview(images.preview?.blob, embedded ? 'Vorschaubild aus der G-Code-Datei' : 'Ausgewählte Druckvorschau');
+      showFilePreview(images.preview?.blob, embedded ? 'Vorschaubild aus der G-Code-Datei' : 'Ausgewählte Druckvorschau', images.top?.blob);
       const options = {...images, mapping, plate:plateIndex, archive:!!archive, stockOnly, mode};
       const checked = assemble(data, {...options, previewOnly:true});
       plan = {checked, data, options};
@@ -842,6 +976,7 @@ async function pngPayload(blob) {
     for (const change of checked.fixes) row(change, rinkhalsChanges);
     if (!checked.fixes.length) row(options.stockOnly ? 'Original-Firmware: nur inkompatible Kommentare werden entfernt.' : 'Keine Änderungen an den Rinkhals-Metadaten erforderlich.', rinkhalsChanges);
     report.hidden = false;
+    get('jobResults').hidden = false;
   }
 
   fix.onclick = () => {
@@ -850,7 +985,7 @@ async function pngPayload(blob) {
     try {
       const checked = assemble(data, options);
       renderReport({checked, data, options}, true);
-      const name = checked.changed && !/\.kobra-fixed\.gcode$/i.test(data.file.name)
+      const name = !/\.kobra-fixed\.gcode$/i.test(data.file.name)
         ? data.file.name.replace(/\.gcode$/i,'.kobra-fixed.gcode') : data.file.name;
       result = {...checked, name, mode:options.mode};
       const notes = [checked.changed ? 'Korrigierte Kopie bereit.' : 'G-Code geprüft. Keine Änderungen nötig.'];
@@ -858,7 +993,7 @@ async function pngPayload(blob) {
       if (options.archive) notes.push(`Orca-Original für Platte ${options.plate} verwendet.`);
       if (options.schematic) notes.push('Draufsicht aus den Objektumrissen erzeugt.');
       if (!options.stockOnly && data.objects.size > 1 && !options.top) notes.push('Für die Objektvorschau am Display wird eine Draufsicht benötigt.');
-      if (data.tools.length) notes.push(`Werkzeuge: ${data.tools.map(t=>'T'+t).join(', ')}.`);
+      if (usedFilaments(data).length) notes.push(`Werkzeuge: ${usedFilaments(data).map(t=>'T'+t).join(', ')}.`);
       if (embedded && checked.blob.size > maxUpload) notes.push('Die korrigierte Datei ist für den Upload zu groß.');
       if (options.mapping) notes.push('ACE-Dateien gemeinsam als ZIP exportieren.');
       else if (data.aceMarker) notes.push('Für diese ACE-Datei die vorhandene ACM-Zuordnung laden.');
@@ -869,7 +1004,7 @@ async function pngPayload(blob) {
 
   async function selectFile(selected, captured = null) {
     const current = ++ticket;
-    ++revision; inspected = null; result = null; plan = null; report.hidden = true; changes.replaceChildren();
+    ++revision; inspected = null; result = null; plan = null; report.hidden = true; get('jobResults').hidden = true; changes.replaceChildren();
     showFilePreview();
     get('scanProgress').hidden = true;
     accessories.disabled = true; preview.value = ''; top.value = '';
@@ -904,7 +1039,7 @@ async function pngPayload(blob) {
   const recent = get('recentExport'), recentState = get('recentState');
   recent.disabled = !embedded;
   recent.onclick = async () => {
-    if (!embedded || sending) return;
+    if (!embedded || sending || starting) return;
     const previous = ticket, progress = get('recentProgress');
     updateProgress(progress, null);
     recent.disabled = true;
@@ -996,6 +1131,9 @@ async function pngPayload(blob) {
     const {job, printer, mode} = confirmation;
     confirmation = null;
     uploadConfirm.hidden = true;
+    uploaded = null;
+    printConfirm.hidden = true;
+    setMessage(printStatus, '');
     sending = true;
     file.disabled = true;
     host.disabled = true;
@@ -1006,9 +1144,11 @@ async function pngPayload(blob) {
     try {
       const info = await sendWithOrca(job, printer, mode);
       updateProgress(uploadProgress, 100);
+      if (info.start_token && info.mode === 'moonraker') uploaded = {job, printer, name:info.name, token:info.start_token};
       setMessage(uploadStatus, info.mode === 'stock'
         ? `Anycubic LAN meldet Upload erfolgreich: ${info.name}. Datei am Drucker prüfen.`
         : `Datei im Druckerspeicher bestätigt: ${info.name}. Kein Druck gestartet oder eingeplant.`);
+      if (info.mode === 'stock') setMessage(printStatus, 'Mit Original-Firmware startest du den Druck am Gerät.');
 
 
     } catch (error) {
@@ -1019,6 +1159,36 @@ async function pngPayload(blob) {
       file.disabled = false;
       host.disabled = false;
       firmware.disabled = false;
+      refresh();
+    }
+  };
+  startPrint.onclick = () => {
+    if (startPrint.disabled) return;
+    setMessage(get('printPrompt'), `Druckdatei ${uploaded.name} auf ${uploaded.printer} jetzt starten?`);
+    printConfirm.hidden = false;
+    get('printNo').focus();
+  };
+  get('printNo').onclick = () => {
+    printConfirm.hidden = true;
+    startPrint.focus();
+  };
+  get('printYes').onclick = async () => {
+    if (startPrint.disabled || printConfirm.hidden) return;
+    const {token} = uploaded;
+    uploaded = null;
+    starting = true;
+    printConfirm.hidden = true;
+    file.disabled = host.disabled = firmware.disabled = true;
+    refresh();
+    setMessage(printStatus, 'Druckstart wird beim Drucker angefragt …');
+    try {
+      const name = await orcaRequest('start_print', {token}, 45000);
+      setMessage(printStatus, `Moonraker hat den Druckstart für ${name} angenommen.`);
+    } catch (error) {
+      setMessage(printStatus, error.message);
+    } finally {
+      starting = false;
+      file.disabled = host.disabled = firmware.disabled = false;
       refresh();
     }
   };

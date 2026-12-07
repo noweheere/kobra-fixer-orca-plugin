@@ -6,10 +6,12 @@
 # name = "Kobra 3 Max Fixer Tab"
 # description = "Prüft Kobra-3-Max-G-Code und überträgt korrigierte Kopien per LAN."
 # author = "noweheere"
-# version = "0.4.0"
+# version = "0.5.0"
 # ///
 
 import base64
+import binascii
+import hashlib
 import http.client
 import ipaddress
 import json
@@ -19,6 +21,7 @@ import shutil
 import threading
 import uuid
 import zipfile
+import zlib
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
@@ -26,6 +29,9 @@ import orca
 
 CHUNK = 512 * 1024
 MAX_UPLOAD = 4 * 1024**3 - 1
+TOP_LIMIT = 3 * 1024**2
+MAX_LINE = 8 * 1024**2
+SCALES = ('90', '100', '115', '130', '150')
 export_lock = threading.Lock()
 HTML = __EMBEDDED_HTML__
 
@@ -112,6 +118,64 @@ def printer_transport(host):
     return "stock_offline", None
 
 
+def upload_fingerprint(stream, limit):
+    digest = hashlib.sha256()
+    size = 0
+    tools = None
+    while line := stream.readline(MAX_LINE + 1):
+        next_size = size + len(line)
+        if next_size > limit or len(line) > MAX_LINE:
+            raise OSError("Die Datei konnte am Drucker nicht eindeutig bestätigt werden.")
+        body = line.rstrip(b"\r\n")
+        if match := re.fullmatch(rb"; referenced_tools = ([0-9]+(?:,[0-9]+)*)", body):
+            tools = match[1]
+        elif not (size == 0 and body == b"; processed by MmuAcePatcher"):
+            digest.update(body)
+            digest.update(b"\n" if line.endswith(b"\n") else b"")
+        size = next_size
+    return size, digest.hexdigest(), tools
+
+
+def confirm_moonraker_copy(connection, path, remote, metadata):
+    expected = path.stat().st_size
+    size = metadata.get("size")
+    if metadata.get("filename") != remote or type(size) is not int or not 0 < size <= min(MAX_UPLOAD, expected + 8192):
+        raise OSError("Die Datei konnte am Drucker nicht eindeutig bestätigt werden.")
+    with path.open("rb") as source:
+        _, fixed_digest, fixed_tools = upload_fingerprint(source, expected)
+    connection.request("GET", "/server/files/gcodes/" + quote(remote))
+    response = connection.getresponse()
+    if response.status != 200:
+        raise OSError("Die Datei konnte am Drucker nicht eindeutig bestätigt werden.")
+    actual, remote_digest, remote_tools = upload_fingerprint(response, size)
+    if actual != size or remote_digest != fixed_digest or (fixed_tools is not None and remote_tools != fixed_tools):
+        raise OSError("Der Drucker hat andere Dateidaten gespeichert als der Fixer gesendet hat.")
+    return size
+
+
+def start_uploaded_print(host, name, size):
+    mode, _ = printer_transport(host)
+    if mode != "moonraker":
+        raise OSError("Der erkannte Drucker oder Übertragungsweg hat sich geändert. Bitte Verbindung erneut prüfen.")
+    state = read_printer_json(host, 80, "/printer/objects/query?print_stats").get("result", {}).get("status", {}).get("print_stats", {})
+    if state.get("state") not in ("standby", "complete", "cancelled", "error"):
+        raise OSError("Der Drucker ist belegt oder sein Status konnte nicht bestätigt werden.")
+    metadata = read_printer_json(host, 80, f"/server/files/metadata?filename={quote(name)}").get("result", {})
+    if metadata.get("filename") != name or metadata.get("size") != size:
+        raise OSError("Die bestätigte Datei hat sich am Drucker geändert.")
+    connection = http.client.HTTPConnection(host, 80, timeout=30)
+    try:
+        connection.request("POST", f"/printer/print/start?filename={quote(name)}")
+        response = connection.getresponse()
+        payload = json.loads(response.read(256 * 1024))
+        if response.status != 200 or payload.get("result") != "ok":
+            raise OSError("Druckstart nicht bestätigt. Prüfe den Drucker vor einem erneuten Versuch.")
+    except (OSError, ValueError, AttributeError, http.client.HTTPException):
+        raise OSError("Druckstart nicht bestätigt. Prüfe den Drucker vor einem erneuten Versuch.") from None
+    finally:
+        connection.close()
+
+
 def printer_upload(path, filename, host, expected, progress):
     progress("detect", None)
     mode, endpoint = printer_transport(host)
@@ -180,7 +244,8 @@ def printer_upload(path, filename, host, expected, progress):
         if (
             data.get("item", {}).get("root") != "gcodes"
             or data["item"].get("path") != remote
-            or data["item"].get("size") != size
+            or type(data["item"].get("size")) is not int
+            or not 0 < data["item"]["size"] <= min(MAX_UPLOAD, size + 8192)
             or data.get("print_started") is not False
             or data.get("print_queued") is not False
         ):
@@ -189,9 +254,10 @@ def printer_upload(path, filename, host, expected, progress):
         connection.request("GET", f"/server/files/metadata?filename={quote(remote)}")
         response = connection.getresponse()
         metadata = json.loads(response.read(1024 * 1024)).get("result", {})
-        if response.status != 200 or metadata.get("filename") != remote or metadata.get("size") != size:
+        if response.status != 200 or not isinstance(metadata, dict):
             raise OSError("Die Datei konnte am Drucker nicht eindeutig bestätigt werden.")
-        return {"name": remote, "mode": mode}
+        verified_size = confirm_moonraker_copy(connection, path, remote, metadata)
+        return {"name": remote, "mode": mode, "size": verified_size}
     except http.client.HTTPException:
         raise OSError("Die Druckerverbindung endete vor der Upload-Bestätigung.") from None
     finally:
@@ -324,12 +390,32 @@ class KobraExport(orca.slicing.SlicingPipelineCapabilityBase):
                 stage.with_suffix(".json").unlink(missing_ok=True)
 
 
+def inflate_top(encoded, size):
+    invalid = "Das Vorschaubild verwendet ein nicht unterstütztes ZIP-Format."
+    if (type(size) is not int or not 0 < size <= TOP_LIMIT or not isinstance(encoded, str)
+            or not 0 < len(encoded) <= (TOP_LIMIT + 2) // 3 * 4):
+        raise ValueError(invalid)
+    try:
+        packed = base64.b64decode(encoded, validate=True)
+        if not 0 < len(packed) <= TOP_LIMIT:
+            raise ValueError(invalid)
+        inflater = zlib.decompressobj(wbits=-zlib.MAX_WBITS)
+        png = inflater.decompress(packed, max_length=size + 1)
+    except (binascii.Error, zlib.error):
+        raise ValueError(invalid) from None
+    if len(png) != size or not inflater.eof or inflater.unused_data or inflater.unconsumed_tail:
+        raise ValueError(invalid)
+    return base64.b64encode(png).decode("ascii")
+
+
 class KobraPage(orca.pages.PagesPluginCapabilityBase):
     def __init__(self):
         super().__init__()
         self.pending = None
         self.sending = False
         self.exporting = False
+        self.starting = False
+        self.uploaded = None
 
     def get_name(self):
         return "Kobra-Fixer"
@@ -364,8 +450,9 @@ class KobraPage(orca.pages.PagesPluginCapabilityBase):
     def _upload(self, data):
         action = data["type"]
         if action == "begin":
-            if self.sending:
+            if self.sending or self.starting:
                 raise ValueError("Ein Upload läuft bereits.")
+            self.uploaded = None
             if self.pending is not None:
                 self.pending["path"].unlink(missing_ok=True)
                 self.pending = None
@@ -373,6 +460,8 @@ class KobraPage(orca.pages.PagesPluginCapabilityBase):
             if type(size) is not int or not 0 < size <= MAX_UPLOAD:
                 raise ValueError("Ungültige Upload-Größe.")
             name = checked_name(data.get("name"))
+            if not name.lower().endswith(".kobra-fixed.gcode"):
+                raise ValueError("Zuerst die geprüfte Datei fixen.")
             printer = printer_address(data.get("printer"))
             mode = data.get("mode")
             if mode not in ("moonraker", "stock"):
@@ -406,16 +495,19 @@ class KobraPage(orca.pages.PagesPluginCapabilityBase):
         identifier = data["id"]
         try:
             action = data["type"]
-            if action in ("get_language", "set_language"):
-                path = storage() / "language.txt"
-                if action == "get_language":
+            if action in ("get_language", "set_language", "get_scale", "set_scale"):
+                _, setting = action.split("_", 1)
+                path = storage() / f"{setting}.txt"
+                if action.startswith("get_"):
                     result = path.read_text(encoding="utf-8").strip() if path.is_file() else None
                 else:
-                    locale = data.get("locale")
-                    if locale not in ("de", "en", "uk", "pl", "fr", "es"):
+                    key, choices = ("scale", SCALES) if setting == "scale" else ("locale", ("de", "en", "uk", "pl", "fr", "es"))
+                    result = data.get(key)
+                    if result not in choices:
                         raise ValueError("Unbekannte Aktion.")
-                    path.write_text(locale, encoding="utf-8")
-                    result = locale
+                    path.write_text(result, encoding="utf-8")
+            elif action == "inflate_top":
+                result = inflate_top(data.get("bytes"), data.get("size"))
             elif action == "printer":
                 result = detected_printer()
             elif action == "probe":
@@ -437,6 +529,18 @@ class KobraPage(orca.pages.PagesPluginCapabilityBase):
                 return
             elif action in ("begin", "chunk", "cancel"):
                 result = self._upload(data)
+            elif action == "start_print":
+                uploaded = self.uploaded
+                if self.starting or self.sending or not uploaded or data.get("token") != uploaded["token"]:
+                    raise ValueError("Zuerst die gefixte Datei erfolgreich hochladen.")
+                self.starting = True
+                self.uploaded = None
+                try:
+                    threading.Thread(target=self._start_print, args=(identifier, uploaded), daemon=True).start()
+                except Exception:
+                    self.starting = False
+                    raise
+                return
             elif action == "finish":
                 job = self.pending
                 if not job or data.get("token") != job["token"] or job["written"] != job["size"]:
@@ -472,12 +576,28 @@ class KobraPage(orca.pages.PagesPluginCapabilityBase):
         except (OSError, ValueError):
             self.post_message({"id": identifier, "error": "Druckerantwort konnte nicht geprüft werden."})
 
+    def _start_print(self, identifier, uploaded):
+        name = uploaded["name"]
+        try:
+            start_uploaded_print(uploaded["host"], name, uploaded["size"])
+            reply = {"result": name}
+        except (OSError, ValueError, KeyError, AttributeError) as error:
+            reply = {"error": str(error)}
+        finally:
+            self.starting = False
+        self.post_message({"id": identifier, **reply})
+
     def _send(self, identifier, job):
         try:
             def report(stage, percent):
                 self.post_message({"id": identifier, "progress": {"stage": stage, "percent": percent}})
 
-            reply = {"result": printer_upload(job["path"], job["name"], job["printer"], job["mode"], report)}
+            info = printer_upload(job["path"], job["name"], job["printer"], job["mode"], report)
+            if info["mode"] == "moonraker":
+                ticket = uuid.uuid4().hex
+                self.uploaded = {"token": ticket, "host": job["printer"], "name": info["name"], "size": info["size"]}
+                info["start_token"] = ticket
+            reply = {"result": info}
         except (OSError, ValueError, http.client.HTTPException) as error:
             reply = {"error": str(error)}
         finally:
