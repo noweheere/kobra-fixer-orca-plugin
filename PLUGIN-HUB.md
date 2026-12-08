@@ -4,7 +4,7 @@
 
 ## Update des bestehenden Eintrags
 
-Im [bestehenden Shared-Plugin](https://cloud.orcaslicer.com/app/plugins/shared-plugins/3bcf304d-afad-40ba-9cbc-184f77d924aa) den Versionseditor öffnen und **0.5.2** mit **kobra_fixer_orca_any.py** hochladen. Für diese Version genügt die universelle Datei. Die minimale OrcaSlicer-Version ist 2.5.0 mit Python-Plugin-Unterstützung. Changelog, Beschreibung und Screenshots ergänzen, den Scan abwarten und anschließend im Hub die Version und Plattformkennzeichnung prüfen.
+Im [bestehenden Shared-Plugin](https://cloud.orcaslicer.com/app/plugins/shared-plugins/3bcf304d-afad-40ba-9cbc-184f77d924aa) den Versionseditor öffnen und **0.5.3** mit **kobra_fixer_orca_any.py** hochladen. Für diese Version genügt die universelle Datei. Die minimale OrcaSlicer-Version ist 2.5.0 mit Python-Plugin-Unterstützung. Changelog, Beschreibung und Screenshots ergänzen, den Scan abwarten und anschließend im Hub die Version und Plattformkennzeichnung prüfen.
 
 ## Erstes Listing
 
@@ -23,6 +23,13 @@ Kobra-Fixer ergänzt Orca um einen Tab für den Anycubic Kobra 3 Max. Der Tab ze
 Version 0.5.0 ist als universelles Python-Paket für Windows, macOS und Linux vorgesehen. Der Orca-Build muss Python-Plugins und die Pages-API unterstützen. Die Oberfläche nutzt die Fensterbreite, bietet 90 bis 150 Prozent Ansichtsgröße und lässt sich zwischen Deutsch, Englisch, Ukrainisch, Polnisch, Französisch und Spanisch umschalten.
 
 Community-Projekt eines Nichtprogrammierers, per Vibe Coding mit KI entwickelt. Unabhängig von Anycubic und OrcaSlicer.
+
+### Changelog 0.5.3
+
+- **Alle Platten fixen** korrigiert die eingelesenen Platten und zeigt pro Platte Dateiname, Ergebnis und eigenen Upload-Button. Bei einem Fehler läuft die Korrektur der übrigen Platten weiter.
+- Der Fixer prüft unmittelbar vor jedem Upload den Druckstatus. Bei laufendem oder pausiertem Druck und bei nicht bestätigtem Status werden keine Upload-Daten an den Drucker gesendet.
+- Bei einem beschäftigten Drucker wird eine lokal konfigurierte Moonraker-MJPEG-Kamera angezeigt, sofern erreichbar. Ohne verfügbaren Stream erscheint eine Statusmeldung.
+- Original-Firmware bleibt für lokale Reparatur und USB-Export unterstützt. Anycubic-LAN-Upload setzt einen vom Drucker bestätigten Leerlauf voraus. Firmware ohne bestätigten Leerlauf in der LAN-Antwort bleibt für Netzwerk-Uploads gesperrt.
 
 ### Changelog 0.5.2
 

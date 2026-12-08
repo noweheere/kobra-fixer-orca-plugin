@@ -93,3 +93,14 @@ main fieldset:disabled .file-picker { opacity:.65; }
   .page-header { margin-bottom: .85rem; }
   .workspace > section { flex-basis: 100%; }
 }
+
+#batchResults { margin-top: 1rem; }
+#batchList { list-style: none; padding: 0; }
+#batchList li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: .3rem .6rem; padding: .55rem 0; border-top: 1px solid var(--line); }
+#batchList li > span { grid-column: 1; overflow-wrap: anywhere; }
+#batchList li > span:first-child { font-weight: 600; }
+#batchList li button { grid-column: 2; grid-row: 1 / span 2; margin: 0; }
+
+#cameraPanel { margin-top: .75rem; }
+#cameraStream { display: block; width: 100%; max-height: 20rem; object-fit: contain; margin-top: .45rem; border-radius: .4rem; background: var(--line); }
+#cameraStream[hidden] { display: none; }

@@ -59,9 +59,15 @@
 </div>
 <div class="actions">
 <button id="fix" class="primary" disabled data-i18n>Datei fixen</button>
+<button id="fixAll" type="button" hidden disabled data-i18n>Alle Platten fixen</button>
 <button id="save" disabled data-i18n>Korrigierte Datei speichern unter …</button>
 <button id="saveZip" disabled data-i18n>G-Code und Begleitdateien als ZIP</button>
 </div>
+<section id="batchResults" aria-labelledby="batchTitle" hidden>
+<h3 id="batchTitle" data-i18n>Platten und Uploads</h3>
+<output id="batchStatus" aria-live="polite"></output>
+<ul id="batchList"></ul>
+</section>
 <form id="saveAsForm" hidden>
 <label for="saveTarget" id="saveTargetLabel" data-i18n>Dateiname (.gcode)</label>
 <input id="saveTarget" type="text" required autocomplete="off" spellcheck="false">
@@ -91,8 +97,14 @@
 <div class="actions">
 <input id="printerHost" type="text" inputmode="decimal" autocomplete="off" placeholder="z. B. 192.168.1.50" aria-describedby="printerDetection" data-i18n-attrs="placeholder">
 <button id="detectPrinter" type="button" data-i18n>Aus Orca übernehmen</button>
+<button id="checkPrinter" type="button" disabled data-i18n>Druckerstatus prüfen</button>
 </div>
 <output id="printerDetection" aria-live="polite"></output>
+<details id="cameraPanel" hidden open>
+<summary data-i18n>Druckerkamera</summary>
+<img id="cameraStream" alt="Livebild der Druckerkamera" referrerpolicy="no-referrer" hidden data-i18n-attrs="alt">
+<output id="cameraStatus" aria-live="polite"></output>
+</details>
 <div class="firmware-field"><label for="firmwareMode" data-i18n>Reparaturmodus</label>
 <select id="firmwareMode">
 <option value="auto" selected data-i18n>Automatisch</option>
@@ -801,7 +813,25 @@ async function pngPayload(blob) {
   const detectionStatus = get('printerDetection'), detectButton = get('detectPrinter');
   const firmware = get('firmwareMode');
   const uploadProgress = get('uploadProgress');
-  let savedHost = '', manualHost = false, lookup, networkMode = 'unknown', probeTicket = 0;
+  const cameraPanel = get('cameraPanel'), cameraImage = get('cameraStream'), cameraStatus = get('cameraStatus');
+  let savedHost = '', manualHost = false, lookup, networkMode = 'unknown', availability = 'unknown', probeTicket = 0;
+  let cameraUrl;
+
+  function showCamera() {
+    const source = cameraPanel.open && !cameraPanel.hidden && !document.hidden ? cameraUrl : null;
+    if (source && cameraImage.getAttribute('src') !== source) {
+      cameraImage.src = source;
+      cameraImage.hidden = true;
+      setMessage(cameraStatus, 'Kamera wird verbunden …');
+    } else if (!source) {
+      cameraImage.removeAttribute('src');
+      cameraImage.hidden = true;
+      setMessage(cameraStatus, cameraPanel.hidden || !cameraPanel.open || document.hidden ? '' : 'Kein Kamerastream verfügbar.');
+    }
+  }
+  cameraPanel.ontoggle = showCamera;
+  cameraImage.onload = () => { cameraImage.hidden = false; setMessage(cameraStatus, ''); };
+  cameraImage.onerror = () => { cameraImage.removeAttribute('src'); cameraImage.hidden = true; setMessage(cameraStatus, 'Kein Kamerastream verfügbar.'); };
   let progressLabel = '';
   let progressValue;
 
@@ -893,7 +923,7 @@ async function pngPayload(blob) {
         showUploadProgress('Orca übernimmt die Datei', Math.floor(count * 100 / job.blob.size));
       }
       return await orcaRequest('finish', {token}, 600000, ({stage, percent}) => {
-        const labels = {detect:'Verbindung und Firmware werden geprüft', transfer:'Datei wird an den Drucker übertragen',
+        const labels = {detect:'Verbindung und Firmware werden geprüft', check_status:'Druckerstatus wird geprüft', transfer:'Datei wird an den Drucker übertragen',
           response:'Warte auf die Antwort des Druckers', verify:'Datei wird vom Drucker zurückgelesen und geprüft'};
         showUploadProgress(labels[stage] || 'Upload läuft', percent);
       });
@@ -927,25 +957,38 @@ async function pngPayload(blob) {
     setMessage(get('filePreviewCaption'), caption);
   }
 
+  const fixAll = get('fixAll'), batchResults = get('batchResults'), batchStatus = get('batchStatus'), batchList = get('batchList');
+  const batchRows = new Map();
+  let batchRunning = false;
+
+  function canUpload(job) {
+    return !!(embedded && job && ['moonraker','stock'].includes(networkMode) && job.mode === networkMode
+      && availability === 'ready' && job.blob.size <= maxUpload && !job.sidecars.has('.acm') && !sending && !starting && !batchRunning);
+  }
+
   const startPrint = get('startPrint'), printConfirm = get('printConfirm'), printStatus = get('printStatus');
   function refresh() {
-    const matched = uploaded && uploaded.job === result && uploaded.printer === host.value.trim() && networkMode === 'moonraker';
+    const matched = uploaded && (uploaded.entry ? batchRows.get(uploaded.entry.index) === uploaded.entry : uploaded.job === result)
+      && uploaded.printer === host.value.trim() && networkMode === 'moonraker';
     if (!matched) {
       if (uploaded) setMessage(printStatus, '');
       uploaded = null;
       printConfirm.hidden = true;
     }
-    startPrint.disabled = !(matched && !sending && !starting);
-    get('archivePlate').disabled = sending || starting || packingPlate;
+    startPrint.disabled = !(matched && !sending && !starting && availability === "ready");
+    get('checkPrinter').disabled = !embedded || !host.value.trim() || sending || starting || batchRunning;
+    get('archivePlate').disabled = sending || starting || packingPlate || batchRunning;
+    fixAll.disabled = !pickedPackage || packingPlate || batchRunning || sending || starting || !!confirmation;
+    for (const entry of batchRows.values()) entry.button.disabled = !canUpload(entry.job) || !!confirmation;
     const ready = result;
-    fix.disabled = !(plan && !result && !sending && !starting);
+    fix.disabled = !(plan && !result && !sending && !starting && !batchRunning);
     save.disabled = !ready;
     saveZip.disabled = !(ready && result.sidecars.size && !packing);
-    upload.disabled = !(embedded && ready && ['moonraker','stock'].includes(networkMode) && result.mode === networkMode && result.blob.size <= maxUpload && !result.sidecars.has('.acm') && !sending && !starting);
+    upload.disabled = !canUpload(ready);
   }
   if (!embedded) setMessage(uploadStatus, 'Der Drucker-Upload steht im Orca-Tab zur Verfügung.');
   async function detectHost(force = false) {
-    if (!embedded || sending || starting || confirmation || (manualHost && !force)) return;
+    if (!embedded || sending || starting || batchRunning || confirmation || (manualHost && !force)) return;
     if (force) manualHost = false;
     if (!lookup) {
       setMessage(detectionStatus, 'Druckeradresse wird aus Orca gelesen …');
@@ -963,8 +1006,16 @@ async function pngPayload(blob) {
   }
   async function probeHost(source) {
     const current = ++probeTicket, address = host.value.trim(), previous = fixMode();
-    const updateMode = async mode => {
+    const updateMode = async (mode, nextAvailability = 'unknown', stream = null) => {
       networkMode = mode;
+      availability = nextAvailability;
+      cameraUrl = stream;
+      cameraPanel.hidden = availability !== 'busy';
+      if (cameraImage.getAttribute('src') !== stream) showCamera();
+      if (confirmation && !canUpload(confirmation.job)) {
+        confirmation = null;
+        uploadConfirm.hidden = true;
+      }
       if (previous !== fixMode() && inspected) await build();
       refresh();
     };
@@ -974,9 +1025,10 @@ async function pngPayload(blob) {
       return;
     }
     setMessage(detectionStatus, [source, 'Verbindung wird geprüft …'], ' · ');
-    let mode;
-    try { mode = await orcaRequest('probe', {printer:address}, 8500); }
-    catch { mode = 'unknown'; }
+    let info;
+    try { info = await orcaRequest('probe', {printer:address}, 15000); }
+    catch { info = {}; }
+    const {mode = 'unknown', availability:nextAvailability = 'unknown', camera = null} = info;
     if (current !== probeTicket || address !== host.value.trim()) return;
     const labels = {
       moonraker:'Rinkhals / Moonraker erkannt.',
@@ -984,25 +1036,48 @@ async function pngPayload(blob) {
       stock_offline:'Kobra 3 Max erkannt. LAN-Modus aktivieren oder die Datei per USB übertragen.',
       unknown:'Kein unterstützter LAN-Dienst erreichbar. Die korrigierte Datei kann für USB gespeichert werden.'
     };
-    setMessage(detectionStatus, [source, labels[mode] || labels.unknown], ' · ');
-    await updateMode(mode);
+    const labelsByAvailability = {busy:'Drucker beschäftigt. Upload gesperrt.',
+      unknown:'Druckerstatus nicht bestätigt. Upload gesperrt.', ready:'Drucker bereit.'};
+    const messages = [source, labels[mode] || labels.unknown];
+    if (mode === 'moonraker' || mode === 'stock') messages.push(labelsByAvailability[nextAvailability]);
+    setMessage(detectionStatus, messages, ' · ');
+    await updateMode(mode, nextAvailability, camera);
   }
   firmware.onchange = () => build();
   host.onchange = () => probeHost('Manuelle Druckeradresse');
   detectButton.disabled = !embedded;
   detectButton.onclick = () => detectHost(true);
+  const pollPrinter = () => {
+    if (document.hidden || sending || starting || batchRunning || confirmation || lookup || !host.value.trim()) return;
+    return probeHost('Druckerstatus');
+  };
+  get('checkPrinter').onclick = pollPrinter;
   if (embedded) {
-    window.addEventListener('focus', () => void detectHost());
+    window.addEventListener('focus', () => void pollPrinter());
     document.addEventListener('visibilitychange', () => {
-      if (!document.hidden) void detectHost();
+      showCamera();
+      if (!document.hidden) void pollPrinter();
     });
+    let pollTimer;
+    const schedulePoll = () => {
+      clearTimeout(pollTimer);
+      if (!document.hidden) pollTimer = setTimeout(async () => {
+        await pollPrinter();
+        schedulePoll();
+      }, 15000);
+    };
+    document.addEventListener('visibilitychange', schedulePoll);
+    if (typeof document.hidden === 'boolean') schedulePoll();
     void detectHost();
   }
   host.oninput = () => {
     manualHost = true;
     ++probeTicket;
     const previous = fixMode();
-    networkMode = 'unknown';
+    networkMode = availability = 'unknown';
+    cameraUrl = null;
+    cameraPanel.hidden = true;
+    showCamera();
     if (previous !== fixMode() && inspected) void build();
     refresh();
     savedHost = host.value.trim();
@@ -1106,15 +1181,19 @@ async function pngPayload(blob) {
     get('jobResults').hidden = false;
   }
 
+  function repair(data, options) {
+    const name = /\.kobra-fixed\.gcode$/i.test(data.file.name)
+      ? data.file.name : data.file.name.replace(/\.gcode$/i, '.kobra-fixed.gcode');
+    return {...assemble(data, options), name, mode:options.mode};
+  }
+
   fix.onclick = () => {
-      if (fix.disabled) return;
+    if (fix.disabled) return;
     const {data, options} = plan;
     try {
-      const checked = assemble(data, options);
+      result = repair(data, options);
+      const checked = result;
       renderReport({checked, data, options}, true);
-      const name = !/\.kobra-fixed\.gcode$/i.test(data.file.name)
-        ? data.file.name.replace(/\.gcode$/i,'.kobra-fixed.gcode') : data.file.name;
-      result = {...checked, name, mode:options.mode};
       const notes = [checked.changed ? 'Korrigierte Kopie bereit.' : 'G-Code geprüft. Keine Änderungen nötig.'];
       if (result.sidecars.size) notes.push(`${result.sidecars.size} Begleitdatei(en) im ZIP verfügbar.`);
       if (options.archive) notes.push(`Orca-Original für Platte ${options.plate} verwendet.`);
@@ -1203,12 +1282,74 @@ async function pngPayload(blob) {
     }
   }
 
+  function clearBatch() {
+    batchRows.clear();
+    batchList.replaceChildren();
+    batchResults.hidden = true;
+    setMessage(batchStatus, '');
+  }
+
+  fixAll.onclick = async () => {
+    if (fixAll.disabled) return;
+    await detectHost();
+    if (fixAll.disabled) return;
+    const bundle = pickedPackage, mode = fixMode(), total = bundle.plates.length;
+    const stockOnly = mode === 'stock';
+    batchRunning = true;
+    file.disabled = recent.disabled = projectExport.disabled = host.disabled = firmware.disabled = true;
+    clearBatch();
+    batchResults.hidden = false;
+    let repaired = 0;
+    try {
+      for (const index of bundle.plates) {
+        const item = document.createElement('li'), label = document.createElement('span');
+        const detail = document.createElement('span'), button = document.createElement('button');
+        const entry = {index, detail, button, job:null};
+        setMessage(label, `Platte ${index}`);
+        setMessage(detail, 'Wird korrigiert …');
+        button.type = 'button';
+        button.disabled = true;
+        const buttonText = document.createElement('span');
+        setMessage(buttonText, 'Platte hochladen');
+        button.append(buttonText);
+        setMessage(button, `Platte ${index} hochladen`, ' ', 'aria-label');
+        button.onclick = () => confirmUpload(entry.job, entry);
+        item.append(label, detail, button);
+        batchList.append(item);
+        batchRows.set(index, entry);
+        setMessage(batchStatus, `Platten werden korrigiert (${batchRows.size}/${total}) …`);
+        refresh();
+        try {
+          const loaded = await bundle.read(index, () => true, () => {});
+          if (!loaded) throw Error('Der Orca-Export wurde unvollständig gelesen.');
+          const data = await inspect(loaded.file);
+          const images = await imageOptions(data, null, loaded.top, null, stockOnly);
+          entry.job = repair(data, {...images, plate:index, stockOnly, mode});
+          repaired++;
+          setMessage(label, [`Platte ${index}`, entry.job.name], ' · ');
+          setMessage(detail, !embedded ? 'Korrigierte Kopie bereit.'
+            : entry.job.blob.size > maxUpload ? 'Die korrigierte Datei ist für den Upload zu groß.'
+            : `Verwendete Filamente (${usedFilaments(data).length})`);
+        } catch (error) {
+          setMessage(detail, ['Korrektur fehlgeschlagen.', error.message]);
+        }
+      }
+      setMessage(batchStatus, `${repaired} von ${total} Platten korrigiert.`);
+    } finally {
+      batchRunning = false;
+      file.disabled = host.disabled = firmware.disabled = false;
+      recent.disabled = projectExport.disabled = !embedded;
+      refresh();
+    }
+  };
+
   function showPackage(bundle) {
     if (!bundle.plates.length) throw Error('Dieses Orca-Paket enthält keinen G-Code. Exportiere eine geslicte Platte als .gcode oder .gcode.3mf.');
     pickedPackage = bundle;
     archivePlate.replaceChildren(...bundle.plates.map(number => localOption(`Platte ${number}`, String(number))));
     archivePlate.value = String(bundle.plates[0]);
     archiveChoice.hidden = bundle.plates.length < 2;
+    fixAll.hidden = bundle.plates.length < 2;
     return loadPackagePlate(bundle, bundle.plates[0]);
   }
 
@@ -1217,6 +1358,8 @@ async function pngPayload(blob) {
   file.onchange = async () => {
     const current = ++packageTicket, selected = file.files[0];
     pickedPackage = null;
+    fixAll.hidden = true;
+    clearBatch();
     packingPlate = false;
     archiveChoice.hidden = get('recentProgress').hidden = true;
     setMessage(recentState, '');
@@ -1237,10 +1380,12 @@ async function pngPayload(blob) {
   };
 
   async function importFromOrca(all) {
-    if (!embedded || sending || starting || recent.disabled) return;
+    if (!embedded || sending || starting || batchRunning || recent.disabled) return;
     const previous = ++packageTicket, progress = get('recentProgress');
     const active = () => previous === packageTicket;
     pickedPackage = null;
+    fixAll.hidden = true;
+    clearBatch();
     archiveChoice.hidden = true;
     recent.disabled = projectExport.disabled = true;
     file.value = '';
@@ -1374,25 +1519,34 @@ async function pngPayload(blob) {
     } catch (error) { setMessage(get('zipStatus'), error.message); }
     finally { packing = false; get('zipProgress').hidden = true; refresh(); }
   };
-  upload.onclick = async () => {
-    if (upload.disabled || confirmation) return;
+  function isCurrentJob(job, entry) {
+    return entry ? batchRows.get(entry.index) === entry && entry.job === job : job === result;
+  }
+
+  async function confirmUpload(job, entry) {
+    if (!canUpload(job) || confirmation) return;
     await detectHost();
-    if (upload.disabled || confirmation) return;
+    if (!canUpload(job) || !isCurrentJob(job, entry) || confirmation) return;
     const printer = host.value.trim();
     if (!printer) { setMessage(uploadStatus, 'Gib die Druckeradresse ein.'); return; }
-    confirmation = {job:result, printer, mode:networkMode};
-    setMessage(get('uploadPrompt'), `${result.name} an ${printer} senden?`);
+    confirmation = {job, entry, printer, mode:networkMode};
+    setMessage(get('uploadPrompt'), `${job.name} an ${printer} senden?`);
     uploadConfirm.hidden = false;
+    refresh();
     get('uploadNo').focus();
-  };
+  }
+  upload.onclick = () => confirmUpload(result);
   get('uploadNo').onclick = () => {
+    const button = confirmation?.entry?.button || upload;
     confirmation = null;
     uploadConfirm.hidden = true;
-    upload.focus();
+    refresh();
+    button.focus();
   };
   get('uploadYes').onclick = async () => {
-    if (!confirmation || upload.disabled || confirmation.job !== result) return;
-    const {job, printer, mode} = confirmation;
+    if (!confirmation) return;
+    const {job, entry, printer, mode} = confirmation;
+    if (!canUpload(job) || !isCurrentJob(job, entry) || printer !== host.value.trim()) return;
     confirmation = null;
     uploadConfirm.hidden = true;
     uploaded = null;
@@ -1405,10 +1559,12 @@ async function pngPayload(blob) {
     refresh();
     progressLabel = '';
     showUploadProgress('Upload wird vorbereitet', null);
+    if (entry) setMessage(entry.detail, 'Upload wird vorbereitet');
     try {
       const info = await sendWithOrca(job, printer, mode);
       updateProgress(uploadProgress, 100);
-      if (info.start_token && info.mode === 'moonraker') uploaded = {job, printer, name:info.name, token:info.start_token};
+      if (info.start_token && info.mode === 'moonraker') uploaded = {job, entry, printer, name:info.name, token:info.start_token};
+      if (entry) setMessage(entry.detail, [info.mode === 'stock' ? 'Übertragen – am Drucker prüfen.' : 'Im Druckerspeicher bestätigt.', info.name], ' · ');
       setMessage(uploadStatus, info.mode === 'stock'
         ? `Anycubic LAN meldet Upload erfolgreich: ${info.name}. Datei am Drucker prüfen.`
         : `Datei im Druckerspeicher bestätigt: ${info.name}. Kein Druck gestartet oder eingeplant.`);
@@ -1417,6 +1573,8 @@ async function pngPayload(blob) {
 
     } catch (error) {
       uploadProgress.hidden = true;
+      if (error.message.includes('Upload gesperrt.')) await probeHost('Druckerstatus');
+      if (entry) setMessage(entry.detail, ['Upload fehlgeschlagen.', error.message]);
       setMessage(uploadStatus, [error.message, 'Prüfe vor einem erneuten Versuch die Dateiliste am Drucker.']);
     } finally {
       sending = false;

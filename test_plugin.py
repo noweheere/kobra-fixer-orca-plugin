@@ -23,7 +23,7 @@ stored = {}
 starts = []
 printer_state = 'standby'
 corrupt = False
-stock_info = {"modelId": 20026, "ctrlType": "lan",
+stock_info = {"modelId": 20026, "ctrlType": "lan", "state": "free", "project": None,
               "fileUploadurl": "http://192.168.10.45:18910/gcode_upload?s=LAN-TEST"}
 
 
@@ -44,6 +44,12 @@ class Handler(BaseHTTPRequestHandler):
             return
         if self.path == "/info":
             self.send_json(200, stock_info)
+            return
+        if self.path == "/server/webcams/list":
+            self.send_json(200, {"result": {"webcams": [
+                {"enabled": True, "service": "mjpegstreamer", "stream_url": "http://192.168.10.99/webcam"},
+                {"enabled": True, "service": "mjpegstreamer", "stream_url": "/webcam/?action=stream"}
+            ]}})
             return
         if self.path == "/mcp":
             self.send_json(200, {"instance": identity})
@@ -71,6 +77,12 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, {"result": "ok"})
             return
         body = self.rfile.read(int(self.headers["Content-Length"]))
+        if self.path == "/server/webcams/list":
+            self.send_json(200, {"result": {"webcams": [
+                {"enabled": True, "service": "mjpegstreamer", "stream_url": "http://192.168.10.99/webcam"},
+                {"enabled": True, "service": "mjpegstreamer", "stream_url": "/webcam/?action=stream"}
+            ]}})
+            return
         if self.path == "/mcp":
             request = json.loads(body)
             assert request["params"]["name"] == "export_gcode"
@@ -212,24 +224,42 @@ with tempfile.TemporaryDirectory() as temporary, HTTPServer(("127.0.0.1", 0), Ha
         assert base64.b64decode(encoded) == GCODE.replace(b"X1", b"X7")
         assert "error" in call(50, "project_read", revision=project["revision"], plate=4, offset=0)
         corrupt = False
-        del progress[:-4]
-        assert [event["stage"] for event in progress] == ["detect", "transfer", "response", "verify"]
-        assert call(15, "probe", printer="192.168.10.44")["result"] == "moonraker"
+        del progress[:-5]
+        assert [event["stage"] for event in progress] == ["detect", "check_status", "transfer", "response", "verify"]
+        assert call(15, "probe", printer="192.168.10.44")["result"]["mode"] == "moonraker"
         stock_probe = call(16, "probe", printer="192.168.10.45")
-        assert stock_probe["result"] == "stock" and "LAN-TEST" not in repr(stock_probe)
+        assert stock_probe["result"] == {"mode": "stock", "availability": "ready", "camera": None} and "LAN-TEST" not in repr(stock_probe)
         progress.clear()
         token = call(17, "begin", name="probe.kobra-fixed.gcode", size=len(GCODE), printer="192.168.10.45", mode="stock")["result"]
         call(18, "chunk", token=token, bytes=base64.b64encode(GCODE).decode())
         stock = call(19, "finish", token=token)["result"]
         assert stock["mode"] == "stock" and stock["name"] in uploads
-        assert [event["stage"] for event in progress] == ["detect", "transfer", "response"]
+        assert [event["stage"] for event in progress] == ["detect", "check_status", "transfer", "response"]
+        before = set(uploads)
+        for state in ("printing", "paused", None, ["invalid"]):
+            printer_state = state
+            result = call(60, "probe", printer="192.168.10.44")["result"]
+            assert result["availability"] == ("busy" if isinstance(state, str) else "unknown")
+            if result["availability"] == "busy":
+                assert result["camera"] == "http://192.168.10.44/webcam/?action=stream"
+            token = call(61, "begin", name="blocked.kobra-fixed.gcode", size=len(GCODE), printer="192.168.10.44", mode="moonraker")["result"]
+            call(62, "chunk", token=token, bytes=base64.b64encode(GCODE).decode())
+            assert "Upload gesperrt" in call(63, "finish", token=token)["error"]
+        printer_state = "standby"
+        for state in ("busy", None):
+            stock_info["state"] = state
+            token = call(61, "begin", name="blocked.kobra-fixed.gcode", size=len(GCODE), printer="192.168.10.45", mode="stock")["result"]
+            call(62, "chunk", token=token, bytes=base64.b64encode(GCODE).decode())
+            assert "Upload gesperrt" in call(63, "finish", token=token)["error"]
+        stock_info["state"] = "free"
+        assert set(uploads) == before
         stock_info["fileUploadurl"] = "http://192.168.10.99:18910/gcode_upload?s=LAN-TEST"
-        assert call(20, "probe", printer="192.168.10.45")["result"] == "stock_offline"
+        assert call(20, "probe", printer="192.168.10.45")["result"]["mode"] == "stock_offline"
         stock_info["fileUploadurl"] = "http://192.168.10.45:18910/gcode_upload?s=LAN-TEST"
         stock_info["ctrlType"] = "cloud"
-        assert call(21, "probe", printer="192.168.10.45")["result"] == "stock_offline"
+        assert call(21, "probe", printer="192.168.10.45")["result"]["mode"] == "stock_offline"
         stock_info["modelId"] = 20025
-        assert call(22, "probe", printer="192.168.10.45")["result"] == "unknown"
+        assert call(22, "probe", printer="192.168.10.45")["result"]["mode"] == "unknown"
         assert not list(folder.glob("send-*.part"))
     save_destination = folder / "benutzerdefiniert.gcode"
     token = call(52, "save_begin", target=str(save_destination), size=len(GCODE))["result"]

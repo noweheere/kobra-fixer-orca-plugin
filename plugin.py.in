@@ -6,7 +6,7 @@
 # name = "Kobra 3 Max Fixer Tab"
 # description = "Prüft Kobra-3-Max-G-Code und überträgt korrigierte Kopien per LAN."
 # author = "noweheere"
-# version = "0.5.2"
+# version = "0.5.3"
 # ///
 
 import base64
@@ -23,7 +23,7 @@ import uuid
 import zipfile
 import zlib
 from pathlib import Path
-from urllib.parse import quote, urlsplit
+from urllib.parse import urljoin, quote, urlsplit
 
 import orca
 
@@ -118,6 +118,48 @@ def printer_transport(host):
     return "stock_offline", None
 
 
+def print_availability(host, mode):
+    if mode == "moonraker":
+        data = read_printer_json(host, 80, "/printer/objects/query?print_stats")
+        try:
+            state = data["result"]["status"]["print_stats"]["state"]
+        except (KeyError, TypeError):
+            return "unknown"
+        if state in ("standby", "complete", "cancelled", "error"):
+            return "ready"
+        return "busy" if state in ("printing", "paused") else "unknown"
+    if mode == "stock":
+        info = read_printer_json(host, 18910, "/info")
+        if str(info.get("modelId")) != "20026":
+            return "unknown"
+        if info.get("state") == "busy" or isinstance(info.get("project"), dict):
+            return "busy"
+        if info.get("state") == "free" and "project" in info and info["project"] is None:
+            return "ready"
+    return "unknown"
+
+
+def camera_stream(host):
+    data = read_printer_json(host, 80, "/server/webcams/list").get("result")
+    cameras = data.get("webcams") if isinstance(data, dict) else None
+    if isinstance(cameras, list):
+        for camera in cameras:
+            if not isinstance(camera, dict) or camera.get("enabled") is not True:
+                continue
+            if camera.get("service") not in ("mjpegstreamer", "mjpegstreamer-adaptive"):
+                continue
+            stream = camera.get("stream_url")
+            if not isinstance(stream, str) or not stream:
+                continue
+            try:
+                url = urlsplit(urljoin(f"http://{host}/", stream))
+                if url.scheme == "http" and url.hostname == host and url.username is None and url.password is None:
+                    return url._replace(fragment="").geturl()
+            except ValueError:
+                continue
+    return None
+
+
 def upload_fingerprint(stream, limit):
     digest = hashlib.sha256()
     size = 0
@@ -157,8 +199,7 @@ def start_uploaded_print(host, name, size):
     mode, _ = printer_transport(host)
     if mode != "moonraker":
         raise OSError("Der erkannte Drucker oder Übertragungsweg hat sich geändert. Bitte Verbindung erneut prüfen.")
-    state = read_printer_json(host, 80, "/printer/objects/query?print_stats").get("result", {}).get("status", {}).get("print_stats", {})
-    if state.get("state") not in ("standby", "complete", "cancelled", "error"):
+    if print_availability(host, mode) != "ready":
         raise OSError("Der Drucker ist belegt oder sein Status konnte nicht bestätigt werden.")
     metadata = read_printer_json(host, 80, f"/server/files/metadata?filename={quote(name)}").get("result", {})
     if metadata.get("filename") != name or metadata.get("size") != size:
@@ -200,6 +241,12 @@ def printer_upload(path, filename, host, expected, progress):
     )
     start = start.encode("ascii")
     end = f"\r\n--{boundary}--\r\n".encode("ascii")
+    progress("check_status", None)
+    availability = print_availability(host, mode)
+    if availability == "busy":
+        raise OSError("Drucker beschäftigt. Upload gesperrt.")
+    if availability != "ready":
+        raise OSError("Druckerstatus nicht bestätigt. Upload gesperrt.")
     connection = http.client.HTTPConnection(host, port, timeout=180)
     try:
         connection.putrequest("POST", endpoint)
@@ -714,7 +761,9 @@ class KobraPage(orca.pages.PagesPluginCapabilityBase):
     def _probe(self, identifier, host):
         try:
             mode, _ = printer_transport(host)
-            self.post_message({"id": identifier, "result": mode})
+            availability = print_availability(host, mode)
+            camera = camera_stream(host) if mode == "moonraker" and availability == "busy" else None
+            self.post_message({"id": identifier, "result": {"mode": mode, "availability": availability, "camera": camera}})
         except (OSError, ValueError):
             self.post_message({"id": identifier, "error": "Druckerantwort konnte nicht geprüft werden."})
 
