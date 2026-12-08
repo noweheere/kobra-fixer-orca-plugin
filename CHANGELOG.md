@@ -1,5 +1,9 @@
 # Änderungen am Kobra-Fixer für Orca
 
+## 0.5.4
+
+In der Plattenliste hat jede korrigierte Datei neben **Platte hochladen** einen eigenen Button **Speichern unter …**. Der Fixer schlägt den Dateinamen der jeweiligen Platte vor und speichert deren korrigierten G-Code. Das Speichern ist auch bei gesperrtem Drucker-Upload verfügbar.
+
 ## 0.5.3
 
 - **Alle Platten fixen** korrigiert die eingelesenen Platten und zeigt pro Platte Dateiname, Ergebnis und eigenen Upload-Button. Bei einem Fehler läuft die Korrektur der übrigen Platten weiter.

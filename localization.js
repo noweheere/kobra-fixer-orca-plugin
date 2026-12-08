@@ -1,6 +1,8 @@
 // Shared between the Kobra-Fixer web tool and Orca plugin. German text is the source.
 const LANGUAGES = ['de', 'en', 'uk', 'pl', 'fr', 'es'];
 const translations = [
+  ["Speichern unter …", "Save as …", "Зберегти як …", "Zapisz jako …", "Enregistrer sous …", "Guardar como …"],
+  ["Platte {0} speichern unter …", "Save plate {0} as …", "Зберегти стіл {0} як …", "Zapisz płytę {0} jako …", "Enregistrer le plateau {0} sous …", "Guardar la placa {0} como …"],
   ["Alle Platten fixen", "Fix all plates", "Виправити всі столи", "Napraw wszystkie płyty", "Corriger tous les plateaux", "Reparar todas las placas"],
   ["Platten und Uploads", "Plates and uploads", "Столи та завантаження", "Płyty i przesyłanie", "Plateaux et transferts", "Placas y cargas"],
   ["Wird korrigiert …", "Applying fixes …", "Застосовуються виправлення …", "Trwa naprawianie …", "Correction en cours …", "Aplicando correcciones …"],

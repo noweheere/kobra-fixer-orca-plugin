@@ -4,7 +4,7 @@ Ein Orca-Plugin mit eigenem Tab für den **Anycubic Kobra 3 Max mit Original-Fir
 
 > Community-Projekt eines Nichtprogrammierers, per Vibe Coding mit KI entwickelt. Unabhängig von Anycubic und OrcaSlicer.
 
-## Version 0.5.3
+## Version 0.5.4
 
 Das universelle Paket ist für Windows, macOS und Linux mit x86-64 oder ARM64 vorgesehen. Voraussetzung ist ein OrcaSlicer- oder OrcaMCP-Build ab 2.5.0 mit aktivierter Python-Plugin-Unterstützung und Pages-API. Das reine Python-Paket benötigt keine zusätzlichen Module. Details zur Plugin-Installation stehen in der [offiziellen Orca-Dokumentation](https://www.orcaslicer.com/wiki/plugins_getting_started/).
 
@@ -28,7 +28,7 @@ Der Tab nutzt die gesamte Breite des Orca-Fensters. Bei Platz stehen Dateiprüfu
 4. In **OrcaMCP** kannst du mit **Geslicte Platte aus Orca wählen** die aktive Platte oder mit **Alle geslicten Platten übernehmen** ein geslictes Projekt importieren. Dafür muss die lokale MCP-Schnittstelle erreichbar sein. Alternativ ein exportiertes `.gcode.3mf`-Paket direkt im Fixer öffnen.
 5. Bei mehreren Platten im Feld **Platte im Orca-Paket** die gewünschte Platte wählen. Prüfbericht und Filamente gelten für diese Platte. **Datei fixen** aktivieren und mit **Korrigierte Datei speichern unter …** den Speicherort und Namen wählen. Wenn die WebView keinen Systemdialog bereitstellt, gib den vollständigen Zielpfad im Tab ein.
 6. In **Standard-OrcaSlicer** den G-Code normal exportieren und im Tab über **Oder vorhandenen G-Code öffnen** wählen. Optional kann der Prozess unter **Others → Slicing Pipeline Plugin** die Fähigkeit **Kobra-Export an Fixer übergeben** verwenden. Nach einem normalen Dateiexport übernimmt die Schaltfläche im Tab dann die zuletzt erfasste Kopie.
-7. Prüfbericht ansehen und **Datei fixen** wählen. Der Tab übernimmt die Adresse aus dem aktiven Kobra-3-Max-Druckerprofil und prüft auf Moonraker oder Anycubic LAN. Falls im Profil keine passende Adresse hinterlegt ist, die private IPv4-Adresse manuell eintragen. Danach **In den Druckerspeicher hochladen** und **Upload bestätigen** wählen. Jede gewählte Platte wird separat übertragen und bekommt bei jedem Upload einen neuen Dateinamen. Mit **Alle Platten fixen** korrigierst du das gesamte Paket. Jeder Eintrag in **Platten und Uploads** hat einen eigenen Upload-Button.
+7. Prüfbericht ansehen und **Datei fixen** wählen. Der Tab übernimmt die Adresse aus dem aktiven Kobra-3-Max-Druckerprofil und prüft auf Moonraker oder Anycubic LAN. Falls im Profil keine passende Adresse hinterlegt ist, die private IPv4-Adresse manuell eintragen. Danach **In den Druckerspeicher hochladen** und **Upload bestätigen** wählen. Jede gewählte Platte wird separat übertragen und bekommt bei jedem Upload einen neuen Dateinamen. Mit **Alle Platten fixen** korrigierst du das gesamte Paket. Jeder Eintrag in **Platten und Uploads** hat **Platte hochladen** und **Speichern unter …**. Wähle im Speicherdialog Ziel und Dateinamen. In Orca-WebViews ohne Dateidialog gibst du den vollständigen Zielpfad ein.
 8. Der Fixer sperrt Uploads, solange der Drucker druckt, pausiert oder keinen bestätigten Status meldet. Bei **Drucker beschäftigt** erscheint die konfigurierte lokale Moonraker-MJPEG-Kamera. Ist der Stream nicht verfügbar, zeigt der Tab einen Hinweis.
 9. Wenn Rinkhals/Moonraker die gefixte Kopie bestätigt hat, zeigt **Druck starten** den bestätigten Dateinamen und den Drucker. **Druckstart bestätigen** sendet den Startauftrag. Bei Original-Firmware startest du am Gerät.
 
@@ -67,4 +67,4 @@ Der Python-Test nutzt lokale OrcaMCP-, Moonraker- und Anycubic-LAN-Testendpunkte
 
 ## Orca Cloud Plugin Hub
 
-Der [Orca Cloud Plugin Hub](https://cloud.orcaslicer.com/p/326d38356d10) ist die Veröffentlichungsseite des Plugins. Die universelle Upload-Datei für Version 0.5.3 erzeugst du mit `python build.py --hub-dir dist`. Die Schritte für Hub-Versionen stehen in [PLUGIN-HUB.md](PLUGIN-HUB.md).
+Der [Orca Cloud Plugin Hub](https://cloud.orcaslicer.com/p/326d38356d10) ist die Veröffentlichungsseite des Plugins. Die universelle Upload-Datei für Version 0.5.4 erzeugst du mit `python build.py --hub-dir dist`. Die Schritte für Hub-Versionen stehen in [PLUGIN-HUB.md](PLUGIN-HUB.md).

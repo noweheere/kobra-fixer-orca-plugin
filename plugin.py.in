@@ -6,7 +6,7 @@
 # name = "Kobra 3 Max Fixer Tab"
 # description = "Prüft Kobra-3-Max-G-Code und überträgt korrigierte Kopien per LAN."
 # author = "noweheere"
-# version = "0.5.3"
+# version = "0.5.4"
 # ///
 
 import base64

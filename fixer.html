@@ -959,7 +959,8 @@ async function pngPayload(blob) {
 
   const fixAll = get('fixAll'), batchResults = get('batchResults'), batchStatus = get('batchStatus'), batchList = get('batchList');
   const batchRows = new Map();
-  let batchRunning = false;
+  let batchRunning = false, saving = false;
+  let saveCandidate, saveTrigger;
 
   function canUpload(job) {
     return !!(embedded && job && ['moonraker','stock'].includes(networkMode) && job.mode === networkMode
@@ -979,10 +980,13 @@ async function pngPayload(blob) {
     get('checkPrinter').disabled = !embedded || !host.value.trim() || sending || starting || batchRunning;
     get('archivePlate').disabled = sending || starting || packingPlate || batchRunning;
     fixAll.disabled = !pickedPackage || packingPlate || batchRunning || sending || starting || !!confirmation;
-    for (const entry of batchRows.values()) entry.button.disabled = !canUpload(entry.job) || !!confirmation;
+    for (const entry of batchRows.values()) {
+      entry.button.disabled = !canUpload(entry.job) || !!confirmation;
+      entry.saveButton.disabled = !entry.job || saving;
+    }
     const ready = result;
     fix.disabled = !(plan && !result && !sending && !starting && !batchRunning);
-    save.disabled = !ready;
+    save.disabled = !ready || saving;
     saveZip.disabled = !(ready && result.sidecars.size && !packing);
     upload.disabled = !canUpload(ready);
   }
@@ -1283,6 +1287,7 @@ async function pngPayload(blob) {
   }
 
   function clearBatch() {
+    if (!saving && [...batchRows.values()].some(entry => entry.job && entry.job === saveCandidate)) closeSaveForm();
     batchRows.clear();
     batchList.replaceChildren();
     batchResults.hidden = true;
@@ -1304,17 +1309,24 @@ async function pngPayload(blob) {
       for (const index of bundle.plates) {
         const item = document.createElement('li'), label = document.createElement('span');
         const detail = document.createElement('span'), button = document.createElement('button');
-        const entry = {index, detail, button, job:null};
+        const saveButton = document.createElement('button'), actions = document.createElement('div');
+        const entry = {index, detail, button, saveButton, job:null};
         setMessage(label, `Platte ${index}`);
         setMessage(detail, 'Wird korrigiert …');
-        button.type = 'button';
-        button.disabled = true;
-        const buttonText = document.createElement('span');
+        button.type = saveButton.type = 'button';
+        button.disabled = saveButton.disabled = true;
+        const buttonText = document.createElement('span'), saveText = document.createElement('span');
         setMessage(buttonText, 'Platte hochladen');
+        setMessage(saveText, 'Speichern unter …');
         button.append(buttonText);
+        saveButton.append(saveText);
         setMessage(button, `Platte ${index} hochladen`, ' ', 'aria-label');
+        setMessage(saveButton, `Platte ${index} speichern unter …`, ' ', 'aria-label');
         button.onclick = () => confirmUpload(entry.job, entry);
-        item.append(label, detail, button);
+        saveButton.onclick = () => saveAs(entry.job, saveButton);
+        actions.className = 'batch-actions';
+        actions.append(button, saveButton);
+        item.append(label, detail, actions);
         batchList.append(item);
         batchRows.set(index, entry);
         setMessage(batchStatus, `Platten werden korrigiert (${batchRows.size}/${total}) …`);
@@ -1433,44 +1445,54 @@ async function pngPayload(blob) {
     mappingText.focus();
   };
   const saveForm = get('saveAsForm'), saveTarget = get('saveTarget'), saveStatus = get('saveStatus');
-  let saveCandidate, saving = false;
-  function showSaveAs(job) {
+  function showSaveAs(job, trigger) {
     saveCandidate = job;
+    saveTrigger = trigger;
     setMessage(get('saveTargetLabel'), embedded ? 'Vollständiger Zielpfad (.gcode)' : 'Dateiname (.gcode)');
     saveTarget.value = job.name;
     saveForm.hidden = false;
     saveTarget.focus();
   }
-  save.onclick = async () => {
-    if (!result || saving) return;
-    const job = result;
+  function closeSaveForm() {
+    saveCandidate = null;
+    saveTrigger = null;
+    saveForm.hidden = true;
+  }
+  async function saveAs(job, trigger) {
+    if (!job || saving) return;
+    closeSaveForm();
     setMessage(saveStatus, '');
     if (typeof globalThis.showSaveFilePicker === 'function') {
       let handle;
+      saving = true;
+      refresh();
       try {
         handle = await globalThis.showSaveFilePicker({suggestedName:job.name, types:[{
           description:'G-code', accept:{'text/plain':['.gcode']}
         }]});
-      } catch (error) {
-        if (error.name === 'AbortError') return;
-      }
-      if (handle) {
-        try {
-          const output = await handle.createWritable();
-          try { await job.blob.stream().pipeTo(output); }
-          catch (error) { await output.abort().catch(() => {}); throw error; }
-          setMessage(saveStatus, `Korrigierte Datei gespeichert: ${handle.name}`);
-        } catch (error) { setMessage(saveStatus, error.message); }
+        const output = await handle.createWritable();
+        await job.blob.stream().pipeTo(output);
+        setMessage(saveStatus, `Korrigierte Datei gespeichert: ${handle.name}`);
         return;
+      } catch (error) {
+        if (handle) {
+          setMessage(saveStatus, error.message);
+          return;
+        }
+        if (error.name === 'AbortError') return;
+      } finally {
+        saving = false;
+        refresh();
       }
     }
-    showSaveAs(job);
-  };
+    showSaveAs(job, trigger);
+  }
+  save.onclick = () => saveAs(result, save);
   get('saveTargetCancel').onclick = () => {
     if (saving) return;
-    saveCandidate = null;
-    saveForm.hidden = true;
-    save.focus();
+    const trigger = saveTrigger;
+    closeSaveForm();
+    trigger?.focus();
   };
   saveForm.onsubmit = async event => {
     event.preventDefault();
@@ -1479,6 +1501,7 @@ async function pngPayload(blob) {
     if (!target) return;
     saving = true;
     get('saveTargetSubmit').disabled = true;
+    refresh();
     try {
       if (embedded) {
       let token;
@@ -1499,10 +1522,9 @@ async function pngPayload(blob) {
         if (name.includes('/') || name.includes('\\')) throw Error('Ungültiger Dateiname.');
         download(job.blob, name);
       }
-      saveCandidate = null;
-      saveForm.hidden = true;
+      closeSaveForm();
     } catch (error) { setMessage(saveStatus, error.message); }
-    finally { saving = false; get('saveTargetSubmit').disabled = false; }
+    finally { saving = false; get('saveTargetSubmit').disabled = false; refresh(); }
   };
   saveZip.onclick = async () => {
     if (!result || packing) return;
