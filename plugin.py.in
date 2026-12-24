@@ -6,7 +6,7 @@
 # name = "Kobra 3 Max Fixer Tab"
 # description = "Prüft Kobra-3-Max-G-Code und überträgt korrigierte Kopien per LAN."
 # author = "noweheere"
-# version = "1.1.7"
+# version = "1.1.8"
 # ///
 
 import base64
@@ -1261,42 +1261,64 @@ def _discover_orca_temp_plates(temp_root=None, pid=None):
     if not root.is_dir():
         return []
     pattern = re.compile(rf"^\.{target_pid}\.(\d+)\.gcode(\.pp)?$", re.I)
-    best_meta = None
+    pid_tag = f"#{target_pid}#"
+
+    def safe_mtime(path):
+        try:
+            return path.stat().st_mtime
+        except OSError:
+            return -1.0
+
+    day_dirs = sorted((d for d in root.iterdir() if d.is_dir()), key=safe_mtime, reverse=True)
+    candidates = []
+    for day_dir in day_dirs:
+        try:
+            sessions = [s for s in day_dir.iterdir() if s.is_dir()]
+        except OSError:
+            continue
+        sessions.sort(key=lambda s: (pid_tag in s.name, safe_mtime(s)), reverse=True)
+        for session_dir in sessions:
+            candidates.append(session_dir)
+    # Prioritize matching-PID session folders across all days, then newest sessions first.
+    candidates.sort(key=lambda s: (pid_tag in s.name, safe_mtime(s)), reverse=True)
+
     best_mtime = -1.0
     best_by_idx = {}
-    for day_dir in root.iterdir():
-        if not day_dir.is_dir():
+    for session_dir in candidates:
+        meta_dir = session_dir / "Metadata"
+        if not meta_dir.is_dir():
             continue
-        for session_dir in day_dir.iterdir():
-            if not session_dir.is_dir():
+        found = {}
+        latest = -1.0
+        try:
+            entries = list(meta_dir.iterdir())
+        except PermissionError:
+            raise
+        except OSError:
+            continue
+        for entry in entries:
+            m = pattern.match(entry.name)
+            if not m or not entry.is_file():
                 continue
-            meta_dir = session_dir / "Metadata"
-            if not meta_dir.is_dir():
+            try:
+                st = entry.stat()
+            except OSError:
                 continue
-            found = {}
-            latest = -1.0
-            for entry in meta_dir.iterdir():
-                m = pattern.match(entry.name)
-                if not m or not entry.is_file():
-                    continue
-                try:
-                    st = entry.stat()
-                except OSError:
-                    continue
-                if not 0 < st.st_size <= MAX_UPLOAD:
-                    continue
-                idx = int(m[1])
-                is_pp = bool(m[2])
-                mtime = st.st_mtime
-                prev = found.get(idx)
-                if prev is None or (is_pp and not prev[2] and mtime + 2.0 >= prev[1]) or (not prev[2] and mtime > prev[1]) or (is_pp and prev[2] and mtime > prev[1]):
-                    found[idx] = (entry, mtime, is_pp, st.st_size)
-                if mtime > latest:
-                    latest = mtime
-            if found and latest > best_mtime:
-                best_mtime = latest
-                best_meta = meta_dir
-                best_by_idx = found
+            if not 0 < st.st_size <= MAX_UPLOAD:
+                continue
+            idx = int(m[1])
+            is_pp = bool(m[2])
+            mtime = st.st_mtime
+            prev = found.get(idx)
+            if prev is None or (is_pp and not prev[2] and mtime + 2.0 >= prev[1]) or (not prev[2] and mtime > prev[1]) or (is_pp and prev[2] and mtime > prev[1]):
+                found[idx] = (entry, mtime, is_pp, st.st_size)
+            if mtime > latest:
+                latest = mtime
+        if found and latest > best_mtime:
+            best_mtime = latest
+            best_by_idx = found
+            if pid_tag in session_dir.name:
+                break
     if not best_by_idx:
         return []
     return [(idx, entry, mtime, size) for idx, (entry, mtime, _pp, size) in sorted(best_by_idx.items())]
@@ -1820,7 +1842,7 @@ def _declare_permissions():
                 network.append(origin)
     except Exception:
         pass
-    fs_read = [str(_orca_temp_model_root())]
+    fs_read = [f"{_orca_temp_model_root()}/*"]
     try:
         req(threading=True, network=network, fs_read=fs_read)
     except TypeError:

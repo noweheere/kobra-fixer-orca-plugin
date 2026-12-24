@@ -1,5 +1,9 @@
 # Änderungen am Kobra-Fixer für Orca
 
+## 1.1.8
+
+- **Fix für `fs_read`-Berechtigungs-Popups im Standard-OrcaSlicer.** Deklariert den `orcaslicer_model`-Lesezugriff jetzt korrekt als rekursiven Tree-Grant (`orcaslicer_model/*`), sodass OrcaSlicer beim Start genau **einmal** fragt statt für jeden Unterordner einzeln. Zusätzlich prüft der Temp-Scanner jetzt zuerst den eigenen laufenden `#{PID}#`-Session-Ordner (neueste zuerst) und fasst keine alten Sitzungsordner mehr an.
+
 ## 1.1.7
 
 - **Direkte Plattenübernahme jetzt auch im normalen Standard-OrcaSlicer (ohne OrcaMCP!).** Sowohl **Geslicte Platte aus Orca wählen** als auch **Alle geslicten Platten übernehmen** funktionieren jetzt out-of-the-box für alle Standard-OrcaSlicer-Nutzer (Windows, macOS, Linux): Wenn kein lokaler MCP-Server läuft, liest das Plugin die geslicten Platten des eigenen OrcaSlicer-Prozesses (`orcaslicer_model`) direkt aus Orcas Temp-Ordner (mit einmaliger `fs_read`-Berechtigung beim Start) – inklusive automatischer Objektnamen-Erkennung statt `Untitled-Platte-…`.
