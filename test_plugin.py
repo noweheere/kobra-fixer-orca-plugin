@@ -475,5 +475,19 @@ with tempfile.TemporaryDirectory() as temporary, HTTPServer(("127.0.0.1", 0), Ha
         module.http.client.HTTPConnection = real_conn
     assert hashlib.sha256(original.read_bytes()).digest() == hashlib.sha256(GCODE).digest()
     assert len([file for file in folder.glob("*.gcode") if re.fullmatch(r"[a-f0-9]{32}\.gcode", file.name)]) == 1
+    # Standard OrcaSlicer fallback (no MCP): read sliced plates from orcaslicer_model temp dir.
+    fake_temp = folder / "fake_orcaslicer_model"
+    meta_dir = fake_temp / "Thu_Dec_24" / "19_14_46#99999#1" / "Metadata"
+    meta_dir.mkdir(parents=True)
+    p0_gcode = b"; printing object Wuerfel\nG1 X1 Y1 E1\n; stop printing object\n"
+    p1_gcode = b"; printing object Flitzer\nG1 X2 Y2 E2\nG1 X3 Y3 E3\n; stop printing object\n"
+    (meta_dir / ".99999.0.gcode").write_bytes(p0_gcode)
+    (meta_dir / ".99999.1.gcode").write_bytes(p1_gcode)
+    single = module.export_from_orca_temp(folder, all_plates=False, project_name="", temp_root=fake_temp, pid=99999)
+    assert single and single["source"] == "temp" and single["name"].endswith(".gcode")
+    multi = module.export_from_orca_temp(folder, all_plates=True, project_name="MesseSet", temp_root=fake_temp, pid=99999)
+    assert multi and [p["plate"] for p in multi["plates"]] == [1, 2]
+    assert multi["plates"][0]["name"] == "MesseSet-Platte-1.gcode"
+    assert multi["plates"][1]["name"] == "MesseSet-Platte-2.gcode"
     server.shutdown()
 print("Python: OrcaMCP-Export, Draufsicht, Dateihook, LAN-Validierung, Moonraker- und Anycubic-LAN-Upload geprüft.")

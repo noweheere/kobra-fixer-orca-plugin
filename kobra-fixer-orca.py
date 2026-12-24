@@ -6,7 +6,7 @@
 # name = "Kobra 3 Max Fixer Tab"
 # description = "Prüft Kobra-3-Max-G-Code und überträgt korrigierte Kopien per LAN."
 # author = "noweheere"
-# version = "1.1.6"
+# version = "1.1.7"
 # ///
 
 import base64
@@ -19,6 +19,7 @@ import os
 import re
 import shutil
 import socket
+import tempfile
 import threading
 import time
 import uuid
@@ -1231,6 +1232,152 @@ def cache_project(folder, archive, revision, name, largest_by_plate=None):
         raise
 
 
+def _orca_temp_model_root():
+    return Path(tempfile.gettempdir()) / "orcaslicer_model"
+
+
+def _current_plater_project_name():
+    try:
+        host = getattr(orca, "host", None)
+        plater_fn = getattr(host, "plater", None) if host is not None else None
+        if not callable(plater_fn):
+            return ""
+        plater = plater_fn()
+        path_fn = getattr(plater, "project_path", None) if plater is not None else None
+        raw = path_fn() if callable(path_fn) else ""
+        if not isinstance(raw, str) or not raw.strip():
+            return ""
+        stem = Path(raw).stem
+        if stem.lower().endswith(".gcode"):
+            stem = stem[:-6]
+        return stem
+    except Exception:
+        return ""
+
+
+def _discover_orca_temp_plates(temp_root=None, pid=None):
+    root = Path(temp_root) if temp_root is not None else _orca_temp_model_root()
+    target_pid = os.getpid() if pid is None else int(pid)
+    if not root.is_dir():
+        return []
+    pattern = re.compile(rf"^\.{target_pid}\.(\d+)\.gcode(\.pp)?$", re.I)
+    best_meta = None
+    best_mtime = -1.0
+    best_by_idx = {}
+    for day_dir in root.iterdir():
+        if not day_dir.is_dir():
+            continue
+        for session_dir in day_dir.iterdir():
+            if not session_dir.is_dir():
+                continue
+            meta_dir = session_dir / "Metadata"
+            if not meta_dir.is_dir():
+                continue
+            found = {}
+            latest = -1.0
+            for entry in meta_dir.iterdir():
+                m = pattern.match(entry.name)
+                if not m or not entry.is_file():
+                    continue
+                try:
+                    st = entry.stat()
+                except OSError:
+                    continue
+                if not 0 < st.st_size <= MAX_UPLOAD:
+                    continue
+                idx = int(m[1])
+                is_pp = bool(m[2])
+                mtime = st.st_mtime
+                prev = found.get(idx)
+                if prev is None or (is_pp and not prev[2] and mtime + 2.0 >= prev[1]) or (not prev[2] and mtime > prev[1]) or (is_pp and prev[2] and mtime > prev[1]):
+                    found[idx] = (entry, mtime, is_pp, st.st_size)
+                if mtime > latest:
+                    latest = mtime
+            if found and latest > best_mtime:
+                best_mtime = latest
+                best_meta = meta_dir
+                best_by_idx = found
+    if not best_by_idx:
+        return []
+    return [(idx, entry, mtime, size) for idx, (entry, mtime, _pp, size) in sorted(best_by_idx.items())]
+
+
+def export_from_orca_temp(folder, all_plates=False, project_name="", temp_root=None, pid=None):
+    try:
+        discovered = _discover_orca_temp_plates(temp_root=temp_root, pid=pid)
+    except PermissionError:
+        raise ValueError(
+            "Lesender Zugriff auf den Orca-Temp-Ordner (orcaslicer_model) wurde blockiert. Berechtigung in Orca erlauben und erneut klicken."
+        ) from None
+    if not discovered:
+        return None
+    revision = uuid.uuid4().hex
+    if all_plates:
+        manifest = folder / "project.json"
+        files = []
+        plates = []
+        try:
+            for idx, src_path, _mtime, _size in discovered:
+                plate = idx + 1
+                target = folder / f"{revision}-{plate}.gcode"
+                files.append(target)
+                with src_path.open("rb") as source, target.open("xb") as destination:
+                    shutil.copyfileobj(source, destination, CHUNK)
+                largest_obj = _archive_largest_object(None, plate, target) if _is_untitled_project(project_name) else ""
+                plates.append({
+                    "plate": plate,
+                    "name": _plate_export_name(project_name or "Orca", plate, largest_obj),
+                    "size": target.stat().st_size,
+                    "top": False,
+                })
+            info = {"revision": revision, "plates": plates}
+            with export_lock:
+                previous = json.loads(manifest.read_text(encoding="utf-8")).get("revision") if manifest.exists() else None
+                staging = folder / f"{revision}.project.json"
+                files.append(staging)
+                staging.write_text(json.dumps(info), encoding="utf-8")
+                staging.replace(manifest)
+                if isinstance(previous, str) and re.fullmatch(r"[a-f0-9]{32}", previous):
+                    for path in folder.glob(f"{previous}-*"):
+                        try:
+                            path.unlink(missing_ok=True)
+                        except OSError:
+                            pass
+            return info
+        except Exception:
+            for path in files:
+                try:
+                    path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+            raise
+    idx, src_path, _mtime, _size = max(discovered, key=lambda item: item[2])
+    plate = idx + 1
+    gcode = folder / f"{revision}.gcode"
+    complete = False
+    try:
+        with src_path.open("rb") as source, gcode.open("xb") as target:
+            shutil.copyfileobj(source, target, CHUNK)
+        largest_obj = _archive_largest_object(None, plate, gcode) if _is_untitled_project(project_name) else ""
+        name = _plate_export_name(project_name, plate, largest_obj)
+        info = {"name": name, "size": gcode.stat().st_size, "revision": revision, "plate": plate, "top": False, "source": "temp"}
+        with export_lock:
+            manifest = folder / "recent.json"
+            previous = json.loads(manifest.read_text(encoding="utf-8")).get("revision") if manifest.exists() else None
+            staging = folder / f"{revision}.json"
+            staging.write_text(json.dumps(info), encoding="utf-8")
+            staging.replace(manifest)
+            complete = True
+            if isinstance(previous, str) and re.fullmatch(r"[a-f0-9]{32}", previous):
+                for suffix in (".gcode", ".png"):
+                    (folder / f"{previous}{suffix}").unlink(missing_ok=True)
+        return info
+    finally:
+        if not complete:
+            gcode.unlink(missing_ok=True)
+            (folder / f"{revision}.json").unlink(missing_ok=True)
+
+
 def read_project_plate(folder, data):
     with export_lock:
         info = json.loads((folder / "project.json").read_text(encoding="utf-8"))
@@ -1535,9 +1682,14 @@ class KobraPage(orca.pages.PagesPluginCapabilityBase):
                 if self.exporting:
                     raise ValueError("Orca exportiert die Platte bereits.")
                 folder = storage()
+                project_name = _current_plater_project_name()
                 self.exporting = True
                 try:
-                    threading.Thread(target=self._export, args=(identifier, folder, action == "current_project"), daemon=True).start()
+                    threading.Thread(
+                        target=self._export,
+                        args=(identifier, folder, action == "current_project", project_name),
+                        daemon=True,
+                    ).start()
                 except Exception:
                     self.exporting = False
                     raise
@@ -1576,10 +1728,14 @@ class KobraPage(orca.pages.PagesPluginCapabilityBase):
         except (OSError, ValueError, RuntimeError, KeyError) as error:
             self.post_message({"id": identifier, "error": str(error)})
 
-    def _export(self, identifier, folder, all_plates=False):
+    def _export(self, identifier, folder, all_plates=False, project_name=""):
         try:
             instance = current_mcp()
-            reply = {"result": export_current_plate(folder, instance, all_plates=all_plates) if instance else None}
+            if instance:
+                result = export_current_plate(folder, instance, all_plates=all_plates)
+            else:
+                result = export_from_orca_temp(folder, all_plates=all_plates, project_name=project_name)
+            reply = {"result": result}
         except (OSError, ValueError, KeyError, http.client.HTTPException, zipfile.BadZipFile) as error:
             reply = {"error": str(error)}
         finally:
@@ -1664,13 +1820,17 @@ def _declare_permissions():
                 network.append(origin)
     except Exception:
         pass
+    fs_read = [str(_orca_temp_model_root())]
     try:
-        req(threading=True, network=network)
+        req(threading=True, network=network, fs_read=fs_read)
     except TypeError:
         try:
-            req(threading=True, network_http=network)
+            req(threading=True, network_http=network, fs_read=fs_read)
         except TypeError:
-            req(threading=True)
+            try:
+                req(threading=True, network=network)
+            except TypeError:
+                req(threading=True)
 
 
 @orca.plugin

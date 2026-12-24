@@ -1,5 +1,9 @@
 # Änderungen am Kobra-Fixer für Orca
 
+## 1.1.7
+
+- **Direkte Plattenübernahme jetzt auch im normalen Standard-OrcaSlicer (ohne OrcaMCP!).** Sowohl **Geslicte Platte aus Orca wählen** als auch **Alle geslicten Platten übernehmen** funktionieren jetzt out-of-the-box für alle Standard-OrcaSlicer-Nutzer (Windows, macOS, Linux): Wenn kein lokaler MCP-Server läuft, liest das Plugin die geslicten Platten des eigenen OrcaSlicer-Prozesses (`orcaslicer_model`) direkt aus Orcas Temp-Ordner (mit einmaliger `fs_read`-Berechtigung beim Start) – inklusive automatischer Objektnamen-Erkennung statt `Untitled-Platte-…`.
+
 ## 1.1.6
 
 - **Kein Tab-Absturz mehr beim Mehrplatten-Import großer Projekte (800 MB+ / 500 MB pro Platte).** *Alle geslicten Platten übernehmen* lädt jetzt nur noch die erste Platte direkt in den WebView-Speicher (`preloadPackage` lazy) statt alle Platten gleichzeitig zu puffern; weitere Platten werden gezielt bei Auswahl im Dropdown oder nacheinander bei *Alle Platten fixen* geladen.
