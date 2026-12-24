@@ -1,5 +1,12 @@
 # Änderungen am Kobra-Fixer für Orca
 
+## 1.1.9
+
+- **Systematische Härtung für Standard-OrcaSlicer ohne MCP.**
+  - **Kein 15-Sekunden-Warten mehr beim Klick auf Plattenübernahme:** `current_mcp()` nutzt jetzt ein kurzes Loopback-Timeout (`0,25 s`, Ports `13618–13622`), sodass Standard-OrcaSlicer ohne MCP blitzschnell auf den Temp-Import wechselt.
+  - **Kein Abbruch bei blockiertem `127.0.0.1`:** Wenn ein Standard-OrcaSlicer-Nutzer den lokalen MCP-Loopback nicht freigegeben hat, fällt das Plugin nahtlos auf den Temp-Import (`orcaslicer_model`) zurück statt abzubrechen.
+  - **Begrenzter, schneller Temp-Scan:** Prüft maximal die 8 neuesten Session-Ordner (eigene `#{PID}#`-Session zuerst) und bricht beim ersten Treffer sofort ab.
+
 ## 1.1.8
 
 - **Fix für `fs_read`-Berechtigungs-Popups im Standard-OrcaSlicer.** Deklariert den `orcaslicer_model`-Lesezugriff jetzt korrekt als rekursiven Tree-Grant (`orcaslicer_model/*`), sodass OrcaSlicer beim Start genau **einmal** fragt statt für jeden Unterordner einzeln. Zusätzlich prüft der Temp-Scanner jetzt zuerst den eigenen laufenden `#{PID}#`-Session-Ordner (neueste zuerst) und fasst keine alten Sitzungsordner mehr an.

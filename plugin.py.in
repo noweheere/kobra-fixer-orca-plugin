@@ -6,7 +6,7 @@
 # name = "Kobra 3 Max Fixer Tab"
 # description = "Prüft Kobra-3-Max-G-Code und überträgt korrigierte Kopien per LAN."
 # author = "noweheere"
-# version = "1.1.8"
+# version = "1.1.9"
 # ///
 
 import base64
@@ -976,8 +976,8 @@ def printer_upload(path, filename, host, expected, progress):
 
 
 def current_mcp():
-    for port in range(13618, 13628):
-        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=1.5)
+    for port in range(13618, 13623):
+        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=0.25)
         try:
             connection.request("GET", "/mcp")
             response = connection.getresponse()
@@ -1279,8 +1279,9 @@ def _discover_orca_temp_plates(temp_root=None, pid=None):
         sessions.sort(key=lambda s: (pid_tag in s.name, safe_mtime(s)), reverse=True)
         for session_dir in sessions:
             candidates.append(session_dir)
-    # Prioritize matching-PID session folders across all days, then newest sessions first.
+    # Prioritize matching-PID session folders across all days, then newest sessions first (cap scan to 8).
     candidates.sort(key=lambda s: (pid_tag in s.name, safe_mtime(s)), reverse=True)
+    candidates = candidates[:8]
 
     best_mtime = -1.0
     best_by_idx = {}
@@ -1317,8 +1318,7 @@ def _discover_orca_temp_plates(temp_root=None, pid=None):
         if found and latest > best_mtime:
             best_mtime = latest
             best_by_idx = found
-            if pid_tag in session_dir.name:
-                break
+            break
     if not best_by_idx:
         return []
     return [(idx, entry, mtime, size) for idx, (entry, mtime, _pp, size) in sorted(best_by_idx.items())]
@@ -1752,11 +1752,18 @@ class KobraPage(orca.pages.PagesPluginCapabilityBase):
 
     def _export(self, identifier, folder, all_plates=False, project_name=""):
         try:
-            instance = current_mcp()
+            mcp_error = None
+            instance = None
+            try:
+                instance = current_mcp()
+            except ValueError as err:
+                mcp_error = err
             if instance:
                 result = export_current_plate(folder, instance, all_plates=all_plates)
             else:
                 result = export_from_orca_temp(folder, all_plates=all_plates, project_name=project_name)
+                if result is None and mcp_error is not None:
+                    raise mcp_error
             reply = {"result": result}
         except (OSError, ValueError, KeyError, http.client.HTTPException, zipfile.BadZipFile) as error:
             reply = {"error": str(error)}
