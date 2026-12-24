@@ -23,6 +23,7 @@ stored = {}
 starts = []
 printer_state = 'standby'
 corrupt = False
+metadata_404 = False
 stock_info = {"modelId": 20026, "ctrlType": "lan", "state": "free", "project": None,
               "fileUploadurl": "http://192.168.10.45:18910/gcode_upload?s=LAN-TEST"}
 
@@ -36,6 +37,22 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", "application/json")
         self.end_headers()
         self.wfile.write(json.dumps(payload).encode())
+
+    def do_HEAD(self):
+        if self.path.startswith("/server/files/gcodes/"):
+            name = urlsplit(self.path).path.rsplit("/", 1)[-1]
+            if name not in stored:
+                self.send_response(404)
+                self.end_headers()
+                return
+            data = stored[name]
+            self.send_response(200)
+            self.send_header("Accept-Ranges", "bytes")
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            return
+        self.send_response(405)
+        self.end_headers()
 
     def do_GET(self):
         if self.path == "/server/info":
@@ -57,15 +74,54 @@ class Handler(BaseHTTPRequestHandler):
         if self.path.startswith("/server/files/gcodes/"):
             name = urlsplit(self.path).path.rsplit("/", 1)[-1]
             data = stored[name]
+            range_header = self.headers.get("Range")
+            if range_header and range_header.startswith("bytes="):
+                start_s, end_s = range_header[6:].split("-", 1)
+                start, end = int(start_s), int(end_s)
+                chunk = data[start:end + 1]
+                self.send_response(206)
+                self.send_header("Accept-Ranges", "bytes")
+                self.send_header("Content-Range", f"bytes {start}-{end}/{len(data)}")
+                self.send_header("Content-Length", str(len(chunk)))
+                self.end_headers()
+                self.wfile.write(chunk)
+                return
             self.send_response(200)
+            self.send_header("Accept-Ranges", "bytes")
             self.send_header("Content-Length", str(len(data)))
             self.end_headers()
             self.wfile.write(data)
             return
-        if self.path == "/printer/objects/query?print_stats":
-            self.send_json(200, {"result": {"status": {"print_stats": {"state": printer_state}}}})
+        if self.path.startswith("/printer/objects/query?"):
+            self.send_json(200, {"result": {"status": {
+                "print_stats": {
+                    "state": printer_state,
+                    "filename": "Batteris/Demo-Platte-2.kobra-fixed-" + ("a" * 32) + ".gcode" if printer_state == "printing" else "",
+                    "print_duration": 3660,
+                    "filament_used": 12450,
+                    "info": {"current_layer": 12, "total_layer": 60},
+                },
+                "extruder": {"temperature": 254.6, "target": 255, "power": 0.32, "Nozzle_diameter": 0.4},
+                "heater_bed": {"temperature": 79.8, "target": 80, "power": 0.21},
+                "virtual_sdcard": {
+                    "progress": 0.42, "time_left": 5100, "filament_type": "PETG;PETG",
+                    "extruder_colour": [{"r": 105, "g": 179, "b": 231}, {"r": 244, "g": 0, "b": 49}],
+                },
+                "fan": {"speed": 0.65},
+                "gcode_move": {"speed_factor": 1.0, "extrude_factor": 1.0, "gcode_position": [10, 20, 2.4, 0]},
+                "exclude_object": {"current_object": "Cover.stl_id_0_copy_0"},
+                "mmu": {
+                    "enabled": True, "tool": 1, "filament": "Anycubic PETG Blue",
+                    "gate_status": [1, 1, 0, 1], "gate_material": ["PETG", "PETG", "PLA", "PETG"],
+                    "gate_color": ["EFF0F1FF", "69B3E7FF", "000000FF", "F40031FF"],
+                    "gate_filament_name": ["White", "Blue", "", "Red"],
+                },
+            }}})
             return
         assert urlsplit(self.path).path == "/server/files/metadata"
+        if metadata_404:
+            self.send_json(404, {"error": {"code": 404, "message": "Metadata not available"}})
+            return
         name, = parse_qs(urlsplit(self.path).query)["filename"]
         self.send_json(200, {"result": {"filename": name, "size": len(stored[name])}})
 
@@ -104,12 +160,18 @@ class Handler(BaseHTTPRequestHandler):
             self.send_json(200, {"code": 200})
             return
         assert self.path == "/server/files/upload"
-        assert b'name="print"\r\n\r\nfalse' in body and GCODE in body
+        assert b'name="print"\r\n\r\nfalse' in body
         name = body.split(b'filename="', 1)[1].split(b'"', 1)[0].decode()
-        uploads[name] = len(GCODE)
-        fixed = GCODE.replace(b"G1 X1", b"G1 X2") if corrupt else GCODE
-        stored[name] = b"; processed by MmuAcePatcher\n" + fixed + b"; referenced_tools = 0\n"
-        self.send_json(201, {"result": {"item": {"root": "gcodes", "path": name, "size": len(GCODE)},
+        file_body = body.split(b"Content-Type: application/octet-stream\r\n\r\n", 1)[1].rsplit(b"\r\n--", 1)[0]
+        uploads[name] = len(file_body)
+        if corrupt:
+            mid = len(file_body) // 2
+            fixed = file_body[:mid] + (b"G1 X9" if b"G1 X1" not in file_body else b"") + file_body[mid:]
+            fixed = file_body.replace(b"G1 X1", b"G1 X2") if b"G1 X1" in file_body else fixed
+        else:
+            fixed = file_body
+        stored[name] = b"; processed by MmuAcePatcher\n" + fixed + (b"" if b"; referenced_tools = " in fixed else b"; referenced_tools = 0\n")
+        self.send_json(201, {"result": {"item": {"root": "gcodes", "path": name, "size": len(file_body)},
                                       "print_started": False, "print_queued": False}})
 
 
@@ -170,6 +232,10 @@ with tempfile.TemporaryDirectory() as temporary, HTTPServer(("127.0.0.1", 0), Ha
     assert call(32, "set_scale", scale="130")["result"] == "130"
     assert call(33, "get_scale")["result"] == "130"
     assert call(34, "set_scale", scale="255")["error"]
+    assert call(70, "get_theme")["result"] is None
+    assert call(71, "set_theme", theme="dark")["result"] == "dark"
+    assert call(72, "get_theme")["result"] == "dark"
+    assert call(73, "set_theme", theme="neon")["error"]
     compressor = zlib.compressobj(wbits=-zlib.MAX_WBITS)
     packed = base64.b64encode(compressor.compress(PNG) + compressor.flush()).decode()
     assert base64.b64decode(call(35, "inflate_top", bytes=packed, size=len(PNG))["result"]) == PNG
@@ -182,15 +248,94 @@ with tempfile.TemporaryDirectory() as temporary, HTTPServer(("127.0.0.1", 0), Ha
     page = module.KobraPage()
     page.post_message = reply
     assert call(27, "get_language")["result"] == "es"
+    icon_path = Path(page.get_icon())
+    assert icon_path.is_file() and icon_path.read_bytes().startswith(b"\x89PNG\r\n\x1a\n")
+    assert "data:image/png;base64," in page.get_ui()
     assert call(11, "printer")["result"] == {"address": "192.168.10.44", "preset": preset.name}
-    for invalid in ("", "https://192.168.10.44", "http://192.168.10.44:7125",
+    for invalid in ("", "https://192.168.10.44", "http://192.168.10.44:9999",
                     "http://user:pass@192.168.10.44", "http://192.168.10.44/foo", "8.8.8.8"):
         config["print_host"] = invalid
         assert call(12, "printer")["result"] is None
-    config["print_host"] = "192.168.10.44:80"
-    assert call(13, "printer")["result"]["address"] == "192.168.10.44"
+    for valid_host in ("192.168.10.44:80", "http://192.168.10.44:7125"):
+        config["print_host"] = valid_host
+        assert call(13, "printer")["result"]["address"] == "192.168.10.44"
     config["printer_model"] = "Anycubic Kobra S1"
     assert call(14, "printer")["result"] is None
+    # Verify Kobra 3 Max presets saved in Orca user/machine are still found even when another printer is active
+    fake_orca = folder / "orca_root"
+    (fake_orca / "orca_plugins" / "plugin_data" / "kobra").mkdir(parents=True)
+    machine_dir = fake_orca / "user" / "default" / "machine"
+    machine_dir.mkdir(parents=True)
+    (machine_dir / "Kobra 3 Max - Rinkhals.json").write_text(json.dumps({
+        "inherits": "Anycubic Kobra 3 Max 0.4 nozzle", "print_host": "http://192.168.10.44", "host_type": "moonraker"
+    }), encoding="utf-8")
+    (machine_dir / "Kobra 3 Max - Zweiter.json").write_text(json.dumps({
+        "inherits": "Anycubic Kobra 3 Max 0.4 nozzle", "print_host": "192.168.10.45"
+    }), encoding="utf-8")
+    (machine_dir / "Creality K2.json").write_text(json.dumps({
+        "inherits": "Creality K2 0.4 nozzle", "print_host": "192.168.10.99"
+    }), encoding="utf-8")
+    orig_storage = module.storage
+    module.storage = lambda: fake_orca / "orca_plugins" / "plugin_data" / "kobra"
+    try:
+        multi = call(141, "printer")["result"]
+        assert multi["address"] == "192.168.10.44"
+        assert [p["address"] for p in multi["printers"]] == ["192.168.10.44", "192.168.10.45"]
+        # Native preset_bundle().printers API finds Kobra 3 Max presets without filesystem access
+        native_list = [
+            types.SimpleNamespace(name="Creality K2", config_value={"printer_model": "Creality K2", "print_host": "192.168.10.99"}.get),
+            types.SimpleNamespace(name="Kobra 3 Max - LAN", config_value={"inherits": "Anycubic Kobra 3 Max 0.4 nozzle", "print_host": "192.168.10.45"}.get),
+            types.SimpleNamespace(name="Kobra 3 Max - Rinkhals", config_value={"printer_model": "Anycubic Kobra 3 Max", "host_type": "moonraker", "print_host": "http://192.168.10.44"}.get),
+        ]
+        native_collection = types.SimpleNamespace(size=lambda: len(native_list), preset=lambda idx: native_list[idx])
+        orig_bundle = app.host.preset_bundle
+        app.host.preset_bundle = lambda: types.SimpleNamespace(current_printer_preset=lambda: preset, printers=native_collection)
+        try:
+            native_found = call(143, "printer")["result"]
+            assert native_found["address"] == "192.168.10.44"
+            assert [p["address"] for p in native_found["printers"]] == ["192.168.10.44", "192.168.10.45"]
+            # _declare_permissions declares SSDP multicast + known Kobra host once
+            perm_calls = []
+            orig_req = app.request_permissions
+            app.request_permissions = lambda **kw: perm_calls.append(kw)
+            try:
+                module._declare_permissions()
+            finally:
+                app.request_permissions = orig_req
+            assert perm_calls and perm_calls[0]["threading"] is True
+            assert "http://239.255.255.250" in perm_calls[0]["network"]
+            assert "http://192.168.10.44" in perm_calls[0]["network"]
+        finally:
+            app.host.preset_bundle = orig_bundle
+
+        # SSDP parser accepts Kobra 3 Max (modelId 20026), ignores Kobra S1, never leaks token
+        ssdp_k3m = (
+            b"HTTP/1.1 200 OK\r\nST: ac:3dprinter:fdm\r\n"
+            b"LOCATION: http://192.168.10.88:18910/info?cn=SECRET&ctrlType=lan&deviceName=Anycubic+Kobra+3+Max&modelId=20026&modelName=Anycubic+Kobra+3+Max&token=TOPSECRET\r\n\r\n"
+        )
+        ssdp_s1 = (
+            b"HTTP/1.1 200 OK\r\nST: ac:3dprinter:fdm\r\n"
+            b"LOCATION: http://192.168.10.89:18910/info?modelId=20025&modelName=Anycubic+Kobra+S1\r\n\r\n"
+        )
+        parsed = module._parse_ssdp_kobra3_max("192.168.10.88", ssdp_k3m)
+        assert parsed == {"address": "192.168.10.88", "preset": "Anycubic Kobra 3 Max"}
+        assert "TOPSECRET" not in repr(parsed) and "SECRET" not in repr(parsed)
+        assert module._parse_ssdp_kobra3_max("192.168.10.89", ssdp_s1) is None
+
+        # scan_printers merges presets + SSDP without making any per-IP HTTP connections
+        with patch.object(module, "_ssdp_discover_kobra3_max", return_value=[parsed]):
+            scanned = call(142, "scan_printers")["result"]
+            assert [p["address"] for p in scanned] == ["192.168.10.44", "192.168.10.45", "192.168.10.88"]
+
+        # PermissionError during SSDP still returns preset printers if available, or surfaces a clear message if none
+        with patch.object(module, "_ssdp_discover_kobra3_max", side_effect=PermissionError("denied")):
+            scanned_perm = call(144, "scan_printers")["result"]
+            assert [p["address"] for p in scanned_perm] == ["192.168.10.44", "192.168.10.45"]
+    finally:
+        module.storage = orig_storage
+    with patch.object(module, "_ssdp_discover_kobra3_max", side_effect=PermissionError("denied")):
+        blocked_scan = call(145, "scan_printers")
+        assert "239.255.255.250" in blocked_scan.get("error", ""), blocked_scan
     with patch.object(module.http.client, "HTTPConnection", LocalConnection):
         info = call(1, "current")["result"]
         assert info["plate"] == 3 and info["name"] == "Smoke-Platte-3.gcode"
@@ -226,9 +371,16 @@ with tempfile.TemporaryDirectory() as temporary, HTTPServer(("127.0.0.1", 0), Ha
         corrupt = False
         del progress[:-5]
         assert [event["stage"] for event in progress] == ["detect", "check_status", "transfer", "response", "verify"]
-        assert call(15, "probe", printer="192.168.10.44")["result"]["mode"] == "moonraker"
+        moon_probe = call(15, "probe", printer="192.168.10.44")["result"]
+        assert moon_probe["mode"] == "moonraker" and moon_probe["availability"] == "ready"
+        assert moon_probe["camera"] == "http://192.168.10.44/webcam/?action=stream"
+        assert moon_probe["telemetry"]["extruder"]["temp"] == 254.6
+        assert moon_probe["telemetry"]["bed"]["target"] == 80
+        assert moon_probe["telemetry"]["ace"]["tool"] == 1 and len(moon_probe["telemetry"]["ace"]["slots"]) == 4
         stock_probe = call(16, "probe", printer="192.168.10.45")
-        assert stock_probe["result"] == {"mode": "stock", "availability": "ready", "camera": None} and "LAN-TEST" not in repr(stock_probe)
+        assert stock_probe["result"]["mode"] == "stock" and stock_probe["result"]["availability"] == "ready"
+        assert stock_probe["result"]["camera"] is None and stock_probe["result"]["telemetry"]["state"] == "standby"
+        assert "LAN-TEST" not in repr(stock_probe)
         progress.clear()
         token = call(17, "begin", name="probe.kobra-fixed.gcode", size=len(GCODE), printer="192.168.10.45", mode="stock")["result"]
         call(18, "chunk", token=token, bytes=base64.b64encode(GCODE).decode())
@@ -240,8 +392,12 @@ with tempfile.TemporaryDirectory() as temporary, HTTPServer(("127.0.0.1", 0), Ha
             printer_state = state
             result = call(60, "probe", printer="192.168.10.44")["result"]
             assert result["availability"] == ("busy" if isinstance(state, str) else "unknown")
-            if result["availability"] == "busy":
-                assert result["camera"] == "http://192.168.10.44/webcam/?action=stream"
+            assert result["camera"] == "http://192.168.10.44/webcam/?action=stream"
+            if state == "printing":
+                job = result["telemetry"]["job"]
+                assert job["filename"] == "Demo-Platte-2.kobra-fixed.gcode"
+                assert job["progress"] == 42.0 and job["layer"] == 12 and job["total_layers"] == 60
+                assert job["current_object"] == "Cover.stl" and job["filament_m"] == 12.45
             token = call(61, "begin", name="blocked.kobra-fixed.gcode", size=len(GCODE), printer="192.168.10.44", mode="moonraker")["result"]
             call(62, "chunk", token=token, bytes=base64.b64encode(GCODE).decode())
             assert "Upload gesperrt" in call(63, "finish", token=token)["error"]
@@ -260,6 +416,32 @@ with tempfile.TemporaryDirectory() as temporary, HTTPServer(("127.0.0.1", 0), Ha
         assert call(21, "probe", printer="192.168.10.45")["result"]["mode"] == "stock_offline"
         stock_info["modelId"] = 20025
         assert call(22, "probe", printer="192.168.10.45")["result"]["mode"] == "unknown"
+        # Verify large-file HEAD + Range check succeeds even when /server/files/metadata returns 404
+        metadata_404 = True
+        big_gcode = b"; HEADER_BLOCK_START\n; HEADER_BLOCK_END\n" + (b"G1 X10 Y20 E0.1\n" * 6000) + b"; referenced_tools = 0,1,2,3\n"
+        orig_thresh = module.RANGE_VERIFY_THRESHOLD
+        module.RANGE_VERIFY_THRESHOLD = 4096
+        try:
+            tok = call(80, "begin", name="big-plate-1.kobra-fixed.gcode", size=len(big_gcode), printer="192.168.10.44", mode="moonraker")["result"]
+            assert call(81, "chunk", token=tok, bytes=base64.b64encode(big_gcode).decode())["result"] == len(big_gcode)
+            big_res = call(82, "finish", token=tok)["result"]
+            assert big_res["name"] in uploads
+            # Verify start_print also succeeds when /server/files/metadata returns 404
+            assert call(83, "start_print", token=big_res["start_token"])["result"] == big_res["name"]
+            # Second sequential upload right after works cleanly too
+            tok2 = call(84, "begin", name="big-plate-2.kobra-fixed.gcode", size=len(big_gcode), printer="192.168.10.44", mode="moonraker")["result"]
+            assert call(85, "chunk", token=tok2, bytes=base64.b64encode(big_gcode).decode())["result"] == len(big_gcode)
+            big_res2 = call(86, "finish", token=tok2)["result"]
+            assert big_res2["name"] in uploads
+            # Corrupt large file is caught by Range verification
+            corrupt = True
+            tok3 = call(87, "begin", name="big-corrupt.kobra-fixed.gcode", size=len(big_gcode), printer="192.168.10.44", mode="moonraker")["result"]
+            assert call(88, "chunk", token=tok3, bytes=base64.b64encode(big_gcode).decode())["result"] == len(big_gcode)
+            assert "andere Dateidaten" in call(89, "finish", token=tok3)["error"]
+        finally:
+            corrupt = False
+            metadata_404 = False
+            module.RANGE_VERIFY_THRESHOLD = orig_thresh
         assert not list(folder.glob("send-*.part"))
     save_destination = folder / "benutzerdefiniert.gcode"
     token = call(52, "save_begin", target=str(save_destination), size=len(GCODE))["result"]
@@ -277,6 +459,20 @@ with tempfile.TemporaryDirectory() as temporary, HTTPServer(("127.0.0.1", 0), Ha
         gcode_path=str(original), host="File", output_name="manual.gcode", cancelled=lambda: False)
     assert module.KobraExport().execute(context)[0] == "ok"
     assert call(10, "recent")["result"]["name"] == "manual.gcode"
+    # Verify MCP-sourced recent.json is never returned as stale fallback and PermissionError surfaces clearly.
+    (folder / "recent.json").write_text(json.dumps({"name": "old.gcode", "size": 10, "revision": "a" * 32, "source": "mcp"}), encoding="utf-8")
+    assert call(11, "recent")["result"] is None
+    real_conn = module.http.client.HTTPConnection
+    class BlockedConn:
+        def __init__(self, *a, **kw): pass
+        def request(self, *a, **kw): raise PermissionError("audit permission required")
+        def close(self): pass
+    module.http.client.HTTPConnection = BlockedConn
+    try:
+        blocked = call(12, "current")
+        assert "127.0.0.1" in blocked.get("error", ""), blocked
+    finally:
+        module.http.client.HTTPConnection = real_conn
     assert hashlib.sha256(original.read_bytes()).digest() == hashlib.sha256(GCODE).digest()
     assert len([file for file in folder.glob("*.gcode") if re.fullmatch(r"[a-f0-9]{32}\.gcode", file.name)]) == 1
     server.shutdown()

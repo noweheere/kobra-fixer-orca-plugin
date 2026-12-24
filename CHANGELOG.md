@@ -1,5 +1,155 @@
 # Änderungen am Kobra-Fixer für Orca
 
+## 1.1.6
+
+- **Kein Tab-Absturz mehr beim Mehrplatten-Import großer Projekte (800 MB+ / 500 MB pro Platte).** *Alle geslicten Platten übernehmen* lädt jetzt nur noch die erste Platte direkt in den WebView-Speicher (`preloadPackage` lazy) statt alle Platten gleichzeitig zu puffern; weitere Platten werden gezielt bei Auswahl im Dropdown oder nacheinander bei *Alle Platten fixen* geladen.
+- **Begrenzter Platten-Cache (`128 MB`) & schnelles Base64-Decoding.** `cachePackage` verdrängt ältere Platten automatisch aus dem RAM-Cache und speichert riesige Einzelplatten (`> 128 MB`) nicht dauerhaft im Browser-Speicher. `fromBridge` dekodiert Chunks über eine direkte Byte-Schleife (`base64ToBytes`) ohne Millionen Einzel-Callbacks und ohne tausende `Blob`-Wrapper.
+
+## 1.1.5
+
+- **Dateigröße spielt keine Rolle mehr (auch für riesige Projekte > 300 MB / 1 GB+).** Die künstliche 45-MB-Sperre im 3D G-Code Viewer wurde entfernt – jede Datei lädt jetzt direkt automatisch im Streaming-Parser. Für extrem große Modelle ergänzt `compactModelByLayer` nun auch eine saubere Ganz-Schicht-Ausdünnung, das Einzeldatei-Limit steigt auf 32 GB (ohne Summen-Deckel über alle Platten, bis 256 Platten), und die Export-/Upload-Timeouts wurden großzügig erweitert.
+- **Dynamische Berechtigungen & sauberes Verhalten bei wechselnder Drucker-IP.** Keine feste IP im Plugin: Beim Start meldet das Plugin dynamisch `127.0.0.1` (Orca-MCP), `239.255.255.250` (SSDP) sowie die eigenen Kobra-3-Max-Profile (jetzt inkl. Port `:7125`) und die zuletzt bestätigte Drucker-IP an. Hat der Drucker eine andere IP, wird ein `PermissionError` nicht mehr verschluckt (kein Mehrfach-Popup über Ports 80/7125/18910 mehr, sondern klare Meldung in allen 6 Sprachen), und jede neu bestätigte IP wird automatisch für künftige Starts gemerkt.
+
+## 1.1.4
+
+- **Gleichmäßige Baum-Supports bis in die obersten Spitzen im 3D G-Code Viewer.** Statt bei vollem Support-Puffer die Schrittweite zu vergrößern (wodurch feine obere Baum-Support-Äste zu dünnen Linien zerfielen), nutzt der Viewer jetzt ein auf `360k` erweitertes Support-Budget mit gleichmäßiger Ganz-Schicht-Ausdünnung (`compactSupByLayer`) sowie Pfadlängen-Akkumulation für kleine kreisförmige Support-Spitzen – von Z = 0 bis Z = 160 mm+ durchgängig voll und rund.
+
+## 1.1.3
+
+- **Massive Deckel-, Boden- und Zwischenflächen im 3D G-Code Viewer vollständig sichtbar.** `;TYPE:Internal solid infill` (das OrcaSlicer bei 100-%-Füllung oder flachen Deckeln/Böden für massive Oberflächen nutzt) wird auch bei Großdateien (`> 35 MB`) nicht mehr übersprungen, sondern mit einem auf `550k` erhöhten Modell-Segment-Budget und dezenter Kontrast-Schattierung vollständig gerendert. Nur lockeres Innen-Infill (`Sparse`/`Internal infill`) wird bei Bedarf noch reduziert.
+
+## 1.1.2
+
+- **Vollständiges 3D-Rendering für hohe & große Druckdateien (kein Abschneiden mehr).** Der 3D G-Code Viewer trennt Modell- (`450k`) und Support-Budget (`220k`) jetzt sauber voneinander, blendet bei Großdateien verdecktes Innen-Infill zugunsten gestochen scharfer Außenkonturen aus und nutzt dynamische In-Place-Polyline-Kompaktierung (`A→B + B→C ⇒ A→C`). Selbst 107-MB-Dateien mit 1.333+ Schichten und Millionen Support-Bewegungen werden dadurch lückenlos bis zur vollen Z-Höhe dargestellt.
+- **Intelligente Umbenennung von `Untitled-Platte-…`-Importen.** Beim Import aus Orca (Einzelplatte, Mehrplatten-Projekt und `.gcode.3mf`/`.gcode`-Dateien) erkennt der Fixer generische `Untitled-Platte-`/`Unbenannt-Platte-`-Namen automatisch und ersetzt diesen Teil durch den Namen des größten Objekts auf der jeweiligen Platte (über das 3D-Volumen aus Orca-MCP bzw. G-Code-Objektaktivität, ohne `wipe_tower`) – so landen eindeutige Dateinamen statt immer neuer `Untitled-Platte-…`-Dateien auf dem Drucker.
+
+## 1.1.1
+
+- **Checkbox „Supports anzeigen“ im 3D G-Code Viewer.** Der 3D-Parser trennt Support-Bahnen (`;TYPE:Support`, `;TYPE:Support interface` usw.) jetzt in einen eigenen WebGL-/2D-Puffer mit gut erkennbarer Support-Färbung. Über die Checkbox **Supports anzeigen** lassen sich Stützstrukturen verzögerungsfrei (ohne erneutes Parsen) ein- und ausblenden – inklusive Schicht-Slider-Unterstützung und vollständiger 6-Sprachen-Übersetzung.
+
+## 1.1.0
+
+- **Integrierter interaktiver 3D G-Code Viewer.** Direkt im Vorschaubereich neben dem Prüfergebnis rendert der Fixer jetzt den geladenen G-Code als echtes, interaktives 3D-Modell (WebGL 1.0 + Canvas-2D-Fallback, komplett offline ohne externe Abhängigkeiten):
+  - **420 × 420 mm Kobra-3-Max-Druckbett** mit Raster und X-/Y-Achsen.
+  - **Echte Mehrfarb-Darstellung** anhand der im G-Code definierten Filamentfarben (`T0`–`T7`) inkl. Tiefenschattierung und Unterstützung für `G0`/`G1` sowie Bögen (`G2`/`G3`).
+  - **Interaktive Steuerung:** Ziehen zum Drehen (Orbit), Rechtsklick/Shift zum Verschieben (Pan), Mausrad/+/- zum Zoomen, Kamera-Presets (**3D**, **Oben**, **Vorne**, **Zurücksetzen**) sowie **Vergrößern (`⤢`)** auf volle Breite.
+  - **Schicht-Slider & Play-Animation:** Stufenlos durch alle Schichten fahren (`Schicht X / Y · Z mm`) inkl. Hervorhebung der aktiven obersten Schicht und Play/Pause-Animation.
+  - **Großdatei-Schutz:** Dateien bis 45 MB laden automatisch im Streaming-Parser; noch größere Multi-Color-Dateien lassen sich mit einem Klick (*3D-Vorschau laden*) adaptiv dezimiert und flüssig anzeigen. Über den Tab **Vorschaubilder** bleiben die eingebetteten PNG-Thumbnails jederzeit erreichbar.
+
+## 1.0.4
+
+- **Klarerer Reparaturmodus ohne „Automatisch“.** Der unnötige Eintrag *„Automatisch“* im Dropdown **Reparaturmodus** wurde entfernt – zur Auswahl stehen jetzt direkt **Original-Firmware** und **Rinkhals / Moonraker**. Die Druckererkennung schaltet die Auswahl automatisch auf die erkannte Firmware um; eine manuelle Umstellung bleibt für diesen Drucker erhalten und wird beim Wechsel auf einen anderen Drucker wieder automatisch angepasst.
+
+## 1.0.3
+
+- **Internationale Icons in der Kopfzeile oben rechts.** Die Textbeschriftungen für *Ansichtsgröße*, *Design*, *Sprache* und *Hilfe* wurden durch sofort erkennbare Standard-Icons ersetzt (Lupe für Zoom, Kontrast-Kreis für Hell/Dunkel, Globus für Sprache und Fragezeichen-Kreis für Hilfe) – inklusive voll übersetzter Tooltips (`title` & `aria-label`) in allen 6 Sprachen.
+
+## 1.0.2
+
+- **Ausführliches „Hilfe“-Dropdown in der Kopfzeile.** Neben *Ansichtsgröße*, *Design* und *Sprache* gibt es jetzt ein kompaktes **Hilfe**-Menü mit Kurzbeschreibung, 3-Schritte-Anleitung (Laden, Prüfen & Fixen, Hochladen & Starten inkl. Moonraker-/Anycubic-LAN-Hinweis), Live-Status-/LAN-Tipps und Über-Hinweis – vollständig in allen 6 Sprachen (Hell- & Dunkelmodus) und per Klick außen oder `Esc` schließbar.
+
+## 1.0.1
+
+- **Aufgeräumter Drucker-Kopfbereich.** Der rechte Bereich heißt jetzt passend **„Drucker & Live-Status“** (in allen 6 Sprachen) und startet ohne den veralteten dreizeiligen Einleitungstext direkt mit Druckeradresse, Live-Status, Kamera und Upload-Steuerung.
+
+## 1.0.0 – Finally Works Great, Looks Great!
+
+- **Meilenstein-Release 1.0.0.** Alle Kernfunktionen, LAN-Erkennung, Upload-Stabilität, Live-Telemetrie und das komplette Oberflächendesign sind ausgereift und auf dem echten Anycubic Kobra 3 Max (inkl. 250-MB-Mehrfarb- und Mehrplatten-Projekten) verifiziert:
+  - **Zuverlässiger Mehrfarb- & ACE-Fix** (1–8 Werkzeuge, exakte Filament-Verbrauchs-Kompaktierung, `CONFIG_BLOCK`-Synchronisierung, Objekt-Draufsicht und Rinkhals-Metadaten).
+  - **Mehrplatten-Vorladen & „Alle nacheinander hochladen“** mit sekundenschneller `HEAD` + HTTP-`Range`-Empfangsbestätigung für große Dateien.
+  - **Gepimptes Live-Druckerstatus-Dashboard** mit Düsen-/Heizbett-Temperaturen, Heizleistung, Lüfter, Z-Höhe, Tempo/Fluss, aktivem Druckauftrag (Schicht, Laufzeit, Restzeit/ETA, Objekt, Filament) und **8-Slot ACE-Pro-Anzeige**.
+  - **Permission-freundliche SSDP-LAN-Suche** (`239.255.255.250:1900`), native Orca-Profil-Erkennung und automatischer **Moonraker-Port-Fallback (`80` → `7125`)**.
+  - **Kamera-System & Rinkhals-Animationen:** Adaptiver Doppelpuffer-Kamerastream, Vogelperspektiven-Platzhalterbild (Kobra 3 Max druckt unser Logo), wachsende Rinkhals-Schlangen-Ladebalken und kringelnde Ouroboros-Schlange als Lade-Spinner.
+  - **Modernes UI:** Hell- & Dunkelmodus (inkl. System), 90–150 % Skalierung, Kobra-Tab-Icon/Favicon, Erklärungs-Tooltips auf ausgegrauten Buttons und vollständige **6-Sprachen-Unterstützung** (DE, EN, UK, PL, FR, ES).
+
+## 0.5.21
+
+- **Gepimpter Live-Druckerstatus (Temperaturen, Live-Druck & ACE Pro).** *Druckerstatus prüfen* liefert jetzt eine kompakte Live-Statuskarte mit farbigem Zustands-Badge (`Bereit`, `Druckt`, `Pausiert`, `Fertig`, `Fehler`), **Düsen- und Heizbett-Temperaturen** (Ist/Ziel, Heizleistung %, Düsengröße), **Lüfter / Z-Höhe / Tempo / Fluss**, **aktivem Druckauftrag** (Dateiname, aktuelles Objekt, Farbpunkte, **wachsende Rinkhals-Schlange für den Druckfortschritt**, Schicht `X / Y`, Laufzeit, geschätzte Restzeit inkl. Uhrzeit `Fertig ca. HH:MM`, verbrauchtes Filament) sowie **ACE-Pro-Slot-Übersicht** (bis zu 8 Slots mit Farben, Material und aktivem Werkzeug) – vollständig in allen 6 Sprachen (Hell- & Dunkelmodus).
+- **Automatischer Moonraker-Port-Fallback (`80` → `7125`).** Hängt der nginx-Proxy auf Port `80` (z. B. bei Kamera-Last unter Rinkhals), weicht der Fixer automatisch direkt auf Moonraker Port `7125` aus – Status, Telemetrie, Upload, Verifizierung und Druckstart bleiben weiter zuverlässig nutzbar.
+
+## 0.5.20
+
+- **Kamera-Platzhalterbild immer sichtbar, solange kein Livebild läuft.** Der Bereich **Druckerkamera** bleibt jetzt auch bei Original-Firmware, ohne konfigurierte Webcam, im Leerlauf oder während eines pausierten Uploads geöffnet und zeigt das Vogelperspektiven-Bild des Kobra 3 Max beim Drucken des Kobra-Fixer-Logos (mit *„Kein Livebild“*- bzw. *„Kamera offline“*-Badge in allen 6 Sprachen), bis ein Live-Stream von Moonraker übernimmt.
+
+## 0.5.19
+
+- **Saubere Trennung des Read-Only-Export-Snapshots (`KobraExport`).** Der optionale Export-Snapshot in den privaten Plugin-Speicher wurde aus `KobraExport.execute` in eine klar abgegrenzte Hilfsfunktion ausgelagert (`ctx.gcode_path` wird ausschließlich lesend geöffnet und niemals verändert), um Fehlalarme in der automatischen OrcaCloud-Sicherheitsprüfung (`GcodeModify`) zu vermeiden.
+
+## 0.5.18
+
+- **Kringelnde Schlange (Ouroboros) als Ladeanimation.** Die runde Ladeanimation (besonders prominent in der Druckerkamera sowie an aktiven Statusmeldungen) zeigt jetzt eine Kobra-/Rinkhals-Schlange mit Schuppenmuster, Augen und gespaltener Zunge, die im Kreis ihrem eigenen Schwanz hinterher kringelt – abgestimmt für Hell- und Dunkelmodus.
+- **Vogelperspektiven-Platzhalter für Offline-Kamera.** Wenn die Druckerkamera gerade keine Frames liefert, erscheint statt der bloßen Fehlermeldung jetzt ein eingebettetes Vogelperspektiven-Bild des Kobra 3 Max beim Drucken des Kobra-Fixer-Logos mit dezentem *„Kamera offline“*-Badge und dem Button **Kamera neu laden** (alle 6 Sprachen).
+
+## 0.5.17
+
+- **Rinkhals-inspirierte, wachsende Schlangen-Ladebalken (Hell- & Dunkelmodus).** Alle Fortschrittsbalken (Orca-Übernahme, Dateiprüfung, ZIP-Erstellung und Drucker-Upload) zeigen jetzt eine wachsende Kobra-/Rinkhals-Schlange mit beweglichem Schuppenmuster, wedelndem Schwanz, Schlangenkopf mit Augen und züngelnder gespaltener Zunge, die entlang der Spur Punkte „auffrisst“ und von `0 %` bis `100 %` wächst (bei `100 %` leuchtet sie im klassischen Rinkhals-Erfolgsgrün; bei unbestimmtem Fortschritt wächst und schlängelt sie sich über den Balken). Unterstützt Hell- und Dunkelmodus sowie `prefers-reduced-motion`.
+
+## 0.5.16
+
+- **Kein endloses „Kamera wird neu verbunden …“-Hängen mehr.** Behebt das dauerhafte Drehen der Kamera-Ladeanimation, wenn der Kameraserver am Drucker (`mjpg-streamer`) gerade keine Frames liefert (z. B. während eines Drucks):
+  - Hängende Snapshot- und Stream-Anfragen werden bei Timeout sofort sauber abgebrochen (kein Offenlassen von HTTP-Verbindungen Richtung Drucker).
+  - Auch der MJPEG-Fallback hat jetzt ein Verbindungs-Timeout (`6 s`), statt minutenlang ohne Rückmeldung zu hängen.
+  - Wenn die Druckerkamera aktuell nicht antwortet, stoppt der Spinner sauber, zeigt eine klare Meldung plus einen Button **Kamera neu laden** (in allen 6 Sprachen) und prüft alle `15 s` still im Hintergrund, ob wieder Bilder kommen.
+  - Schonenderes adaptives Snapshot-Intervall (`350–1500 ms` je nach Ladezeit), damit `mjpg-streamer` am Kobra 3 Max während laufender Drucke nicht überlastet wird.
+
+## 0.5.15
+
+- **LAN-Suche ohne einzelne IP-Berechtigungsabfragen.** *Im LAN suchen* nutzt jetzt einen einzigen SSDP-Multicast-Suchaufruf (`239.255.255.250:1900`, `ST: ac:3dprinter:fdm` mit Fallback auf `ssdp:all`) statt 254 einzelne IP-Adressen im Subnetz abzufragen. Kobra-3-Max-Drucker (`modelId 20026`) antworten in wenigen Millisekunden direkt auf diesen einen Aufruf – keine Berechtigungs-Flut mehr pro IP-Adresse.
+- **Native Orca-Profil-Erkennung & einmalige Rechte-Anmeldung.** Gespeicherte Kobra-3-Max-Profile werden jetzt direkt über Orcas native `preset_bundle().printers`-API gelesen (auch wenn ein anderer Drucker aktiv ist) und `239.255.255.250` sowie bekannte Drucker-IPs sauber über `orca.request_permissions()` angemeldet. Zuletzt bestätigte Kobra-3-Max-Adressen werden zusätzlich im Plugin-Speicher gemerkt.
+
+## 0.5.14
+
+- **Kobra-Icon als Tab-Icon & Favicon.** Das Plugin-Icon wird jetzt über Orcas `get_icon()` direkt im Orca-Tab, als `<link rel="icon">` Favicon und dezent neben dem Titel im Tab angezeigt.
+- **Kobra 3 Max immer automatisch finden (auch bei anderem aktiven Drucker in Orca).** Der Fixer durchsucht jetzt alle gespeicherten Kobra-3-Max-Profile in Orca (inkl. vererbter Profile), zeigt bei mehreren Kobra-3-Max-Druckern eine Auswahlbox (**Gefundene Drucker**) an und bietet zusätzlich eine schnelle **LAN-Druckersuche** (*Im LAN suchen* – automatisch beim Start, falls kein Profil hinterlegt ist, sowie jederzeit manuell).
+
+## 0.5.13
+
+- **Schnelle, zuverlässige Empfangs-Verifizierung & reibungsloser Batch-Upload.** Behebt das Haken und Abbrechen nach dem Upload der ersten Platte bei *„Alle nacheinander hochladen“* (insbesondere bei großen 100–300-MB-Dateien):
+  - Kein Zwang mehr auf `/server/files/metadata` (das bei großen Dateien auf dem Kobra 3 Max häufig `404 Metadata not available` liefert) – sowohl beim Upload-Check als auch bei **Druck starten** wird zuerst `HEAD /server/files/gcodes/…` geprüft.
+  - Immer frische HTTP-Verbindungen statt Wiederverwendung der geschlossenen `POST`-Verbindung.
+  - Dateien > 16 MiB werden über HTTP-`Range` (`206 Partial Content`) an Anfang, Mitte und Ende inklusive `; referenced_tools` und exakter Byte-Größe in unter 0,3 Sekunden geprüft, statt hunderte Megabyte über WLAN komplett zurückzuladen.
+  - Die Live-Kamera pausiert automatisch während einer laufenden Dateiübertragung (100 % WLAN-Bandbreite für den Upload) und läuft direkt danach weiter.
+
+## 0.5.12
+
+- **Adaptiver Doppelpuffer-Kamerastream (wie Mainsail/Fluidd).** Moonraker liefert für `mjpegstreamer-adaptive` neben `stream_url` auch `snapshot_url`. Der Fixer nutzt jetzt bevorzugt `snapshot_url` mit zwei nahtlos wechselnden Bildpuffern (nächster Frame wird unsichtbar dekodiert, bevor umgeschaltet wird) – kein schwarzes Bild, kein Flackern, kein 30-Mbit/s-MJPEG-Stau im WebView2 und automatischer Fallback auf `stream_url`, falls ein Drucker nur `stream_url` anbietet.
+
+## 0.5.11
+
+- **Stabiler, unterbrechungsfreier Kamerastream.** Das automatische 15-Sekunden- und Fokus-Polling des Druckerstatus wurde entfernt – der Drucker wird beim Öffnen des Tabs einmal geprüft (und jederzeit manuell über **Druckerstatus prüfen** sowie automatisch direkt vor jedem Upload/Druckstart). Dadurch entstehen keine regelmäßigen Abfragen mehr, die den laufenden MJPEG-Stream unterbrechen können.
+- **Stream-Schutz & automatischer Reconnect.** Das Moonraker-Abfrage-Timeout wurde auf `4 s` erhöht, eine bekannte Kamera-URL bleibt bei kurzzeitigen Status-Abfrage-Hängern erhalten, und bei einem MJPEG-Verbindungsabbruch verbindet sich der Stream automatisch mit Cache-Busting neu, ohne das letzte Bild auszublenden.
+
+## 0.5.10
+
+- **Verbesserte Ladeanimationen in Hell- und Dunkelmodus.** Neu gestaltete, animierte Fortschrittsbalken mit flüssigem Glanz-/Lauf-Effekt (auch bei unbestimmtem Fortschritt) sowie animierte Lade-Kringel direkt an allen aktiven Statusmeldungen (`data-busy`).
+- **Grund für ausgegraute Buttons.** Jeder deaktivierte Button zeigt beim Überfahren oder Anklicken sofort in einem kontraststarken Tooltip (Hell- und Dunkelmodus, alle 6 Sprachen) den genauen Grund an – z. B. *„Zuerst ‚Datei fixen‘ ausführen.“*, *„Drucker beschäftigt. Upload gesperrt.“* oder *„Alle gefixten Platten wurden bereits hochgeladen.“*.
+
+## 0.5.9
+
+- **Vollständige 6-Sprachen-Übersetzung (Drucker-Abschnitt).** Der Hinweistext unter *„An den Drucker senden“* wird nun in allen sechs Sprachen (DE, EN, UK, PL, FR, ES) vollständig übersetzt.
+
+## 0.5.8
+
+- **Dauerhafter Kamerastream.** Die Moonraker-Druckerkamera läuft nun dauerhaft, sobald der Drucker verbunden ist – nicht mehr nur während eines laufenden Drucks. Beim Tab-Wechsel oder Einklappen wird der Stream ressourcenschonend pausiert und danach automatisch fortgesetzt.
+- **Modernisierte, besser lesbare Oberfläche.** Überarbeitetes Kartendesign mit klaren Trennlinien, strukturierten Status-Boxen, kompakten Filament-Chips, abgesetzten Plattenkarten und hervorgehobenen Bestätigungsbannern.
+- **Auswählbarer Dark Mode.** Neuer Design-Schalter in der Kopfzeile (`System`, `Hell`, `Dunkel`) mit dauerhafter Speicherung in Orca und im Browser sowie vollständiger Übersetzung in allen sechs Sprachen.
+
+## 0.5.7
+
+- **Alle Platten direkt vorladen.** Beim Klick auf **Alle geslicten Platten übernehmen** (und beim Öffnen mehrplattiger `.gcode.3mf`-Pakete) lädt und analysiert der Fixer alle Platten direkt nacheinander mit Fortschrittsanzeige vor. Der Wechsel über die Plattenauswahl und **Alle Platten fixen** erfolgen danach ohne Nachladen direkt aus dem Speicher.
+- **Neuer Button „Alle nacheinander hochladen“.** Unterhalb der Plattenliste lassen sich alle gefixten (noch nicht hochgeladenen) Platten nach einmaliger Bestätigung automatisch nacheinander an den Drucker übertragen – inklusive Fortschritt pro Platte, Statusprüfung vor jedem Upload und ohne automatischen Druckstart. Alle neuen Texte stehen in allen sechs Sprachen zur Verfügung.
+
+## 0.5.6
+
+- **Kein stilles Laden veralteter Exporte nach Plugin-Updates.** Wenn OrcaMCP den lokalen Zugriff (`127.0.0.1`) beim ersten Aufruf nach einem Update blockiert (`PermissionError`), meldet der Fixer jetzt sofort eine klare Meldung in allen sechs Sprachen, statt still auf einen älteren Cache in `recent.json` zurückzufallen.
+- **Robusteres OrcaMCP-Timeout & saubere Trennung.** Das lokale OrcaMCP-Timeout wurde auf `1,5 s` erhöht, und der `recent`-Fallback akzeptiert nur noch echte Datei-Exporte aus Standard-OrcaSlicer (`source: "file"`), keine veralteten MCP-Exporte.
+
+## 0.5.5
+
+- **Automatische Filament-Slot-Kompaktierung und Werkzeug-Remapping (Original-Firmware & Rinkhals).** Wenn im Slicer mehr Filamente synchronisiert sind als im Druck verwendet werden (z. B. 8 ACE-Slots geladen, aber nur 3 nicht aufeinanderfolgende Slots wie `T1`, `T3`, `T4` genutzt), kompaktiert der Fixer alle Per-Filament-Metadaten (`HEADER_BLOCK`, `CONFIG_BLOCK`, `extruder_colour`, `filament_colour`, `filament_type`, `filament_settings_id`, `filament_self_index`, Temperaturen, `flush_volumes_vector`, `flush_volumes_matrix` und Verbrauchswerte) auf genau die genutzten Slots und nummeriert die Werkzeugbefehle (`T<n>`, `MMU_CHANGE_TOOL`) lückenlos auf `T0..T(k-1)` um. Unbenutzte Slots (einschließlich inkompatibler Materialien wie TPU auf unbenutzten Plätzen) werden entfernt – so bleibt der **Drucken**-Button am Kobra-3-Max-Display aktiv.
+- **Stock-Vorschaubild-Fix.** `230x110`-Vorschaubilder werden nun auch im Original-Firmware-Modus korrekt eingebettet.
+- **Robuste Metadaten-Bereinigung & klarer Bericht.** Leere Einzelfelder brechen die Bereinigung nicht mehr ab, und der Prüfbericht zeigt umnummerierte Werkzeuge direkt an (z. B. `T1 → T0`) in allen sechs Sprachen.
+
 ## 0.5.4
 
 In der Plattenliste hat jede korrigierte Datei neben **Platte hochladen** einen eigenen Button **Speichern unter …**. Der Fixer schlägt den Dateinamen der jeweiligen Platte vor und speichert deren korrigierten G-Code. Das Speichern ist auch bei gesperrtem Drucker-Upload verfügbar.

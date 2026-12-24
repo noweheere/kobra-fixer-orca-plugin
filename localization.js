@@ -1,6 +1,42 @@
 // Shared between the Kobra-Fixer web tool and Orca plugin. German text is the source.
 const LANGUAGES = ['de', 'en', 'uk', 'pl', 'fr', 'es'];
 const translations = [
+  ["Im LAN suchen", "Scan LAN", "Пошук у LAN", "Szukaj w LAN", "Rechercher en LAN", "Buscar en LAN"],
+  ["Kobra 3 Max wird im lokalen Netz gesucht …", "Searching local network for Kobra 3 Max …", "Пошук Kobra 3 Max у локальній мережі …", "Wyszukiwanie Kobra 3 Max w sieci lokalnej …", "Recherche du Kobra 3 Max sur le réseau local …", "Buscando Kobra 3 Max en la red local …"],
+  ["LAN-Suche: {0}", "LAN scan: {0}", "Пошук у LAN: {0}", "Skanowanie LAN: {0}", "Recherche LAN : {0}", "Búsqueda LAN: {0}"],
+  ["Kein Kobra 3 Max im lokalen Netz gefunden. Gib die IP-Adresse manuell ein.", "No Kobra 3 Max found on the local network. Enter the IP address manually.", "Kobra 3 Max не знайдено в локальній мережі. Введіть IP-адресу вручну.", "Nie znaleziono Kobra 3 Max w sieci lokalnej. Wpisz adres IP ręcznie.", "Aucun Kobra 3 Max trouvé sur le réseau local. Saisissez l’adresse IP manuellement.", "No se encontró ninguna Kobra 3 Max en la red local. Introduce la IP manualmente."],
+  ["Zuerst eine G-Code-Datei oder Platte laden.", "Load a G-code file or plate first.", "Спочатку завантажте файл G-code або стіл.", "Najpierw wczytaj plik G-code lub płytę.", "Chargez d’abord un fichier G-code ou un plateau.", "Carga primero un archivo G-code o una placa."],
+  ["Die Datei wurde bereits gefixt.", "This file has already been repaired.", "Цей файл уже виправлено.", "Ten plik został już naprawiony.", "Ce fichier a déjà été corrigé.", "Este archivo ya fue reparado."],
+  ["Bitte warten, ein Vorgang läuft …", "Please wait, an operation is in progress …", "Зачекайте, триває операція …", "Poczekaj, trwa operacja …", "Veuillez patienter, une opération est en cours …", "Espera, hay una operación en curso …"],
+  ["Ein Mehrplatten-Paket laden, um alle Platten zu fixen.", "Load a multi-plate archive to repair all plates.", "Завантажте пакет із кількома столами, щоб виправити всі.", "Wczytaj pakiet wielopłytowy, aby naprawić wszystkie płyty.", "Chargez une archive multi-plateaux pour tous les corriger.", "Carga un paquete de varias placas para repararlas todas."],
+  ["Platten werden noch vorgeladen …", "Plates are still preloading …", "Столи ще попередньо завантажуються …", "Płyty nadal się wstępnie ładują …", "Les plateaux sont encore en cours de préchargement …", "Las placas aún se están precargando …"],
+  ["Zuerst die offene Upload-Bestätigung abschließen.", "Finish or cancel the open upload confirmation first.", "Спочатку завершіть або скасуйте відкрите підтвердження завантаження.", "Najpierw potwierdź lub anuluj otwarte okno przesyłania.", "Terminez ou annulez d’abord la confirmation d’envoi ouverte.", "Completa o cancela primero la confirmación de carga abierta."],
+  ["Zuerst „Datei fixen“ ausführen.", "Run “Fix file” first.", "Спочатку натисніть «Виправити файл».", "Najpierw kliknij „Napraw plik”.", "Cliquez d’abord sur « Corriger le fichier ».", "Ejecuta primero «Corregir archivo»."],
+  ["Speichervorgang läuft …", "Saving in progress …", "Триває збереження …", "Trwa zapisywanie …", "Enregistrement en cours …", "Guardando …"],
+  ["Für diese Datei sind keine Begleitdateien im ZIP nötig.", "No companion files are needed in a ZIP for this file.", "Для цього файлу супровідні файли в ZIP не потрібні.", "Dla tego pliku nie są potrzebne pliki dodatkowe w ZIP.", "Aucun fichier associé n’est nécessaire en ZIP pour ce fichier.", "Este archivo no requiere archivos auxiliares en ZIP."],
+  ["Alle gefixten Platten wurden bereits hochgeladen.", "All repaired plates have already been uploaded.", "Усі виправлені столи вже завантажено.", "Wszystkie naprawione płyty zostały już przesłane.", "Tous les plateaux corrigés ont déjà été transférés.", "Todas las placas reparadas ya se han subido."],
+  ["Zuerst „Alle Platten fixen“ ausführen.", "Run “Fix all plates” first.", "Спочатку натисніть «Виправити всі столи».", "Najpierw kliknij „Napraw wszystkie płyty”.", "Cliquez d’abord sur « Corriger tous les plateaux ».", "Ejecuta primero «Reparar todas las placas»."],
+  ["Kein unterstützter Drucker im LAN verbunden.", "No supported LAN printer connected.", "Не підключено жодного підтримуваного LAN-принтера.", "Brak podłączonej obsługiwanej drukarki w sieci LAN.", "Aucune imprimante LAN prise en charge connectée.", "No hay ninguna impresora LAN compatible conectada."],
+  ["Datei wurde für einen anderen Firmware-Modus gefixt. Erneut fixen.", "File was repaired for a different firmware mode. Repair again.", "Файл виправлено для іншого режиму прошивки. Виправте ще раз.", "Plik naprawiono dla innego trybu oprogramowania. Napraw ponownie.", "Fichier corrigé pour un autre mode de micrologiciel. Corrigez à nouveau.", "Archivo reparado para otro modo de firmware. Repáralo de nuevo."],
+  ["Drucker beschäftigt. Druckstart gesperrt.", "Printer busy. Print start blocked.", "Принтер зайнятий. Запуск друку заблоковано.", "Drukarka zajęta. Rozpoczęcie druku zablokowane.", "Imprimante occupée. Lancement bloqué.", "Impresora ocupada. Inicio bloqueado."],
+  ["Gib zuerst eine Druckeradresse ein.", "Enter a printer address first.", "Спочатку введіть адресу принтера.", "Najpierw wpisz adres drukarki.", "Saisissez d’abord une adresse d’imprimante.", "Introduce primero una dirección de impresora."],
+  ["Steht nur im Orca-Tab zur Verfügung.", "Only available inside the Orca tab.", "Доступно лише у вкладці Orca.", "Dostępne tylko w zakładce Orca.", "Disponible uniquement dans l’onglet Orca.", "Solo disponible en la pestaña de Orca."],
+  ["Zuerst eine Datei mit erkannten Filamenten laden.", "Load a file with detected filaments first.", "Спочатку завантажте файл із виявленими філаментами.", "Najpierw wczytaj plik z wykrytymi filamentami.", "Chargez d’abord un fichier avec des filaments détectés.", "Carga primero un archivo con filamentos detectados."],
+  ["Platte wird noch korrigiert …", "Plate is still being repaired …", "Стіл ще виправляється …", "Płyta jest jeszcze naprawiana …", "Le plateau est encore en cours de correction …", "La placa aún se está reparando …"],
+  ["Druckerstatus wird geprüft …", "Checking printer status …", "Перевірка стану принтера …", "Sprawdzanie stanu drukarki …", "Vérification de l’état de l’imprimante …", "Comprobando el estado de la impresora …"],
+  ["Lokalen Starter öffnen, um Drucker zu suchen und hochzuladen.", "Open the local launcher to find printers and upload.", "Відкрийте локальний запуск для пошуку принтерів і завантаження.", "Otwórz lokalny program, aby szukać drukarek i przesyłać pliki.", "Ouvrez l’outil local pour rechercher des imprimantes et transférer.", "Abre el iniciador local para buscar impresoras y cargar."],
+  ["Druckersuche läuft bereits …", "Printer search already running …", "Пошук принтерів уже триває …", "Wyszukiwanie drukarek już trwa …", "Recherche d’imprimantes déjà en cours …", "La búsqueda de impresoras ya está en curso …"],
+  ["Design", "Theme", "Тема", "Motyw", "Thème", "Tema"],
+  ["System", "System", "Система", "System", "Système", "Sistema"],
+  ["Hell", "Light", "Світла", "Jasny", "Clair", "Claro"],
+  ["Dunkel", "Dark", "Темна", "Ciemny", "Sombre", "Oscuro"],
+  ["Alle nacheinander hochladen", "Upload all sequentially", "Завантажити всі по черзі", "Prześlij wszystkie po kolei", "Tout envoyer à la suite", "Subir todas seguidas"],
+  ["Platte {0} wird vorgeladen ({1}/{2}) …", "Preloading plate {0} ({1}/{2}) …", "Попереднє завантаження столу {0} ({1}/{2}) …", "Wstępne ładowanie płyty {0} ({1}/{2}) …", "Préchargement du plateau {0} ({1}/{2}) …", "Precargando placa {0} ({1}/{2}) …"],
+  ["Alle {0} gefixten Platten nacheinander an {1} senden?", "Send all {0} repaired plates sequentially to {1}?", "Надіслати всі {0} виправлених столів по черзі на {1}?", "Wysłać wszystkie {0} naprawione płyty po kolei do {1}?", "Envoyer les {0} plateaux corrigés à la suite vers {1} ?", "¿Enviar las {0} placas reparadas seguidas a {1}?"],
+  ["Platten werden hochgeladen ({0}/{1}) …", "Uploading plates ({0}/{1}) …", "Завантаження столів ({0}/{1}) …", "Przesyłanie płyt ({0}/{1}) …", "Transfert des plateaux ({0}/{1}) …", "Subiendo placas ({0}/{1}) …"],
+  ["{0} von {1} Platten hochgeladen.", "{0} of {1} plates uploaded.", "Завантажено {0} з {1} столів.", "Przesłano {0} z {1} płyt.", "{0} plateaux transférés sur {1}.", "{0} de {1} placas subidas."],
+  ["Anycubic LAN meldet {0} von {1} Platten hochgeladen. Dateien am Drucker prüfen.", "Anycubic LAN reports {0} of {1} plates uploaded. Check the files on the printer.", "Anycubic LAN повідомляє про завантаження {0} з {1} столів. Перевірте файли на принтері.", "Anycubic LAN zgłasza przesłanie {0} z {1} płyt. Sprawdź pliki na drukarce.", "Anycubic LAN signale {0} plateaux transférés sur {1}. Vérifiez les fichiers sur l’imprimante.", "Anycubic LAN informa {0} de {1} placas subidas. Comprueba los archivos en la impresora."],
+  ["{0} von {1} Platten im Druckerspeicher bestätigt. Kein Druck gestartet oder eingeplant.", "{0} of {1} plates verified in printer storage. No print was started or queued.", "Підтверджено {0} з {1} столів у пам’яті принтера. Друк не запущено і не заплановано.", "Potwierdzono {0} z {1} płyt w pamięci drukarki. Nie uruchomiono ani nie zaplanowano druku.", "{0} plateaux sur {1} confirmés dans la mémoire de l’imprimante. Aucune impression lancée ni planifiée.", "{0} de {1} placas verificadas en la memoria de la impresora. No se inició ni programó ninguna impresión."],
   ["Speichern unter …", "Save as …", "Зберегти як …", "Zapisz jako …", "Enregistrer sous …", "Guardar como …"],
   ["Platte {0} speichern unter …", "Save plate {0} as …", "Зберегти стіл {0} як …", "Zapisz płytę {0} jako …", "Enregistrer le plateau {0} sous …", "Guardar la placa {0} como …"],
   ["Alle Platten fixen", "Fix all plates", "Виправити всі столи", "Napraw wszystkie płyty", "Corriger tous les plateaux", "Reparar todas las placas"],
@@ -21,6 +57,7 @@ const translations = [
   ["Druckerkamera", "Printer camera", "Камера принтера", "Kamera drukarki", "Caméra de l’imprimante", "Cámara de la impresora"],
   ["Livebild der Druckerkamera", "Live printer camera feed", "Пряма трансляція з камери принтера", "Podgląd na żywo z kamery drukarki", "Image en direct de la caméra", "Vídeo en directo de la impresora"],
   ["Kamera wird verbunden …", "Connecting to camera …", "Підключення до камери …", "Łączenie z kamerą …", "Connexion à la caméra …", "Conectando con la cámara …"],
+  ["Kamera wird neu verbunden …", "Reconnecting to camera …", "Повторне підключення до камери …", "Ponowne łączenie z kamerą …", "Reconnexion à la caméra …", "Reconectando con la cámara …"],
   ["Kein Kamerastream verfügbar.", "No camera stream available.", "Трансляція з камери недоступна.", "Transmisja z kamery jest niedostępna.", "Aucun flux vidéo disponible.", "No hay vídeo en directo disponible."],
   ["Drucker beschäftigt. Upload gesperrt.", "Printer busy. Upload blocked.", "Принтер зайнятий. Завантаження заблоковано.", "Drukarka zajęta. Przesyłanie zablokowane.", "Imprimante occupée. Transfert bloqué.", "Impresora ocupada. Carga bloqueada."],
   ["Druckerstatus nicht bestätigt. Upload gesperrt.", "Printer status unverified. Upload blocked.", "Стан принтера не підтверджено. Завантаження заблоковано.", "Nie potwierdzono stanu drukarki. Przesyłanie zablokowane.", "État de l’imprimante non confirmé. Transfert bloqué.", "Estado de la impresora sin confirmar. Carga bloqueada."],
@@ -59,6 +96,8 @@ const translations = [
   ["Zuerst die geprüfte Datei fixen.", "Fix the inspected file first.", "Спочатку виправте перевірений файл.", "Najpierw napraw sprawdzony plik.", "Corrigez d’abord le fichier vérifié.", "Primero repara el archivo revisado."],
   ["Zuerst die gefixte Datei erfolgreich hochladen.", "Successfully upload the repaired file first.", "Спочатку успішно завантажте виправлений файл.", "Najpierw prześlij naprawiony plik.", "Envoyez d’abord le fichier corrigé.", "Primero carga correctamente el archivo reparado."],
   ["Filamentangaben für {0} abgeglichen.", "Aligned filament metadata for {0}.", "Узгоджено дані філаменту для {0}.", "Uzgodniono dane filamentu dla {0}.", "Données de filament harmonisées pour {0}.", "Metadatos de filamento ajustados para {0}."],
+  ["Filamentslots auf {0} kompaktiert ({1}).", "Compacted filament slots to {0} ({1}).", "Слоти філаменту ущільнено до {0} ({1}).", "Skondensowano sloty filamentu do {0} ({1}).", "Emplacements de filament compactés vers {0} ({1}).", "Ranuras de filamento compactadas a {0} ({1})."],
+  ["Lokaler Orca-Zugriff (127.0.0.1) wurde blockiert. Berechtigung in Orca erlauben und erneut klicken.", "Local Orca access (127.0.0.1) was blocked. Allow the permission in Orca and click again.", "Локальний доступ до Orca (127.0.0.1) заблоковано. Дозвольте доступ в Orca та натисніть ще раз.", "Lokalny dostęp do Orca (127.0.0.1) został zablokowany. Zezwól na uprawnienie w Orca i kliknij ponownie.", "L’accès local à Orca (127.0.0.1) a été bloqué. Autorisez la permission dans Orca puis réessayez.", "El acceso local a Orca (127.0.0.1) fue bloqueado. Permite el permiso en Orca y vuelve a intentarlo."],
   ["Community-Projekt eines Nichtprogrammierers, per Vibe Coding mit KI entwickelt. Unabhängig von Anycubic und OrcaSlicer.", "Community project by a non-programmer, vibe-coded with AI. Independent of Anycubic and OrcaSlicer.", "Проєкт спільноти від автора, який не є програмістом. Створено за допомогою ШІ у стилі Vibe Coding. Незалежний від Anycubic і OrcaSlicer.", "Projekt społecznościowy osoby bez doświadczenia programistycznego, stworzony z AI w stylu vibe coding. Niezależny od Anycubic i OrcaSlicer.", "Projet communautaire d’un non-programmeur, créé en vibe coding avec l’IA. Indépendant d’Anycubic et d’OrcaSlicer.", "Proyecto comunitario de un no programador, hecho con IA mediante vibe coding. Independiente de Anycubic y OrcaSlicer."],
   ["Ansichtsgröße", "View size", "Масштаб", "Rozmiar widoku", "Taille de l’affichage", "Tamaño de vista"],
   ["Draufsicht der Platte", "Build plate top view", "Вигляд столу згори", "Widok płyty z góry", "Vue de dessus du plateau", "Vista superior de la placa"],
@@ -93,6 +132,7 @@ const translations = [
   ["ACE-Zuordnung als JSON (optional)", "ACE mapping as JSON (optional)", "Відповідність слотів ACE у JSON (необов’язково)", "Przypisanie ACE w JSON (opcjonalnie)", "Correspondance ACE en JSON (facultatif)", "Asignación de ACE en JSON (opcional)"],
   ["Je Werkzeug: paint_index (T-Nummer), ams_index (Spulenplatz, ab 0), material_type, paint_color und ams_color. Spulenplatz und Spulenfarbe am ACE prüfen.", "For each tool, set paint_index (T number), ams_index (spool slot, starting at 0), material_type, paint_color and ams_color. Check the slot and spool color on the ACE.", "Для кожного інструмента вкажіть paint_index (номер T), ams_index (номер слота від 0), material_type, paint_color і ams_color. Перевірте слот і колір котушки в ACE.", "Dla każdego narzędzia ustaw paint_index (numer T), ams_index (slot szpuli, od 0), material_type, paint_color i ams_color. Sprawdź slot i kolor szpuli w ACE.", "Pour chaque outil, indiquez paint_index (numéro T), ams_index (emplacement de bobine à partir de 0), material_type, paint_color et ams_color. Vérifiez l’emplacement et la couleur de la bobine dans l’ACE.", "Para cada herramienta, indica paint_index (número T), ams_index (ranura de bobina a partir de 0), material_type, paint_color y ams_color. Comprueba la ranura y el color de la bobina en el ACE."],
   ["An den Drucker senden", "Send to printer", "Надіслати на принтер", "Wyślij do drukarki", "Envoyer à l’imprimante", "Enviar a la impresora"],
+  ["Der Fixer erkennt Moonraker oder Anycubic LAN am gewählten Drucker. Ein Upload speichert die gefixte Datei. Mit Moonraker kannst du den Druck danach separat bestätigen.", "The Fixer detects Moonraker or Anycubic LAN on the selected printer. Uploading stores the repaired file. With Moonraker, you can separately confirm the print afterward.", "Fixer виявляє Moonraker або Anycubic LAN на вибраному принтері. Завантаження зберігає виправлений файл. У Moonraker ви можете окремо підтвердити друк пізніше.", "Fixer wykrywa Moonraker lub Anycubic LAN na wybranej drukarce. Przesłanie zapisuje naprawiony plik. W Moonrakerze możesz potem osobno potwierdzić druk.", "Le Fixer détecte Moonraker ou Anycubic LAN sur l’imprimante choisie. Le transfert enregistre le fichier corrigé. Avec Moonraker, vous pouvez ensuite confirmer l’impression séparément.", "El Fixer detecta Moonraker o Anycubic LAN en la impresora elegida. La carga guarda el archivo reparado. Con Moonraker puedes confirmar la impresión por separado después."],
   ["Der Fixer erkennt Moonraker oder Anycubic LAN am gewählten Drucker. Ein Upload speichert die Datei. Druckstart erfolgt separat am Drucker.", "The Fixer detects Moonraker or Anycubic LAN on the selected printer. Uploading saves the file. Start the print separately on the printer.", "Fixer виявляє Moonraker або Anycubic LAN на вибраному принтері. Завантаження зберігає файл. Запускайте друк окремо на принтері.", "Fixer wykrywa Moonraker lub Anycubic LAN na wybranej drukarce. Przesłanie zapisuje plik. Druk uruchom osobno na drukarce.", "Le Fixer détecte Moonraker ou Anycubic LAN sur l’imprimante choisie. Le transfert enregistre le fichier. Lancez l’impression séparément sur l’imprimante.", "El Fixer detecta Moonraker o Anycubic LAN en la impresora elegida. La carga guarda el archivo. Inicia la impresión por separado desde la impresora."],
   ["Druckeradresse (private IPv4)", "Printer address (private IPv4)", "Адреса принтера (приватна IPv4)", "Adres drukarki (prywatny IPv4)", "Adresse de l’imprimante (IPv4 privée)", "Dirección de la impresora (IPv4 privada)"],
   ["z. B. 192.168.1.50", "e.g. 192.168.1.50", "наприклад 192.168.1.50", "np. 192.168.1.50", "ex. 192.168.1.50", "p. ej. 192.168.1.50"],
@@ -269,6 +309,78 @@ const translations = [
   ["Nur von der lokalen Kobra-Fixer-Seite erlaubt.", "Allowed only from the local Kobra-Fixer page.", "Дозволено лише з локальної сторінки Kobra-Fixer.", "Dozwolone tylko z lokalnej strony Kobra-Fixer.", "Autorisé uniquement depuis la page locale de Kobra-Fixer.", "Solo se permite desde la página local de Kobra-Fixer."],
   ["Die Antwort des Druckers ist zu groß.", "The printer response is too large.", "Відповідь принтера завелика.", "Odpowiedź drukarki jest za duża.", "La réponse de l’imprimante est trop volumineuse.", "La respuesta de la impresora es demasiado grande."],
   ["Sprachauswahl konnte nicht gespeichert werden.", "Could not save your language choice.", "Не вдалося зберегти вибір мови.", "Nie udało się zapisać wyboru języka.", "Impossible d’enregistrer la langue choisie.", "No se pudo guardar el idioma elegido."],
+  ["Zuletzt verwendet", "Last used", "Останній використаний", "Ostatnio używana", "Dernière utilisée", "Última usada"],
+  ["LAN-Suche wurde von Orca blockiert. Erlaube 239.255.255.250 oder gib die IP-Adresse manuell ein.", "LAN search was blocked by Orca. Allow 239.255.255.250 or enter the IP address manually.", "Пошук у LAN заблоковано Orca. Дозвольте 239.255.255.250 або введіть IP-адресу вручну.", "Wyszukiwanie w LAN zostało zablokowane przez Orca. Zezwól na 239.255.255.250 lub wpisz adres IP ręcznie.", "La recherche LAN a été bloquée par Orca. Autorisez 239.255.255.250 ou saisissez l’adresse IP manuellement.", "Orca bloqueó la búsqueda en LAN. Permite 239.255.255.250 o introduce la dirección IP manualmente."],
+  ["Zugriff auf {0} wurde von Orca blockiert. Berechtigung in Orca erlauben und erneut prüfen.", "Access to {0} was blocked by Orca. Allow the permission in Orca and check again.", "Доступ до {0} заблоковано Orca. Дозвольте доступ в Orca та перевірте ще раз.", "Dostęp do {0} został zablokowany przez Orca. Zezwól na uprawnienie w Orca i sprawdź ponownie.", "L’accès à {0} a été bloqué par Orca. Autorisez la permission dans Orca puis vérifiez à nouveau.", "Orca bloqueó el acceso a {0}. Permite el permiso en Orca y vuelve a comprobarlo."],
+  ["Kamera neu laden", "Reload camera", "Оновити камеру", "Odśwież kamerę", "Recharger la caméra", "Recargar cámara"],
+  ["Kamera offline", "Camera offline", "Камера офлайн", "Kamera offline", "Caméra hors ligne", "Cámara sin conexión"],
+  ["Kein Livebild", "No live feed", "Немає відео", "Brak podglądu", "Aucun flux", "Sin imagen en vivo"],
+  ["Live-Druckerstatus", "Live printer status", "Стан принтера наживо", "Status drukarki na żywo", "État de l’imprimante en direct", "Estado de la impresora en vivo"],
+  ["Drucker & Live-Status", "Printer & Live Status", "Принтер і стан наживо", "Drukarka i status na żywo", "Imprimante et état en direct", "Impresora y estado en vivo"],
+  ["Hilfe", "Help", "Довідка", "Pomoc", "Aide", "Ayuda"],
+  ["Hilfe und Informationen", "Help and information", "Довідка та інформація", "Pomoc i informacje", "Aide et informations", "Ayuda e información"],
+  ["Anycubic Kobra 3 Max · Rinkhals & Anycubic LAN", "Anycubic Kobra 3 Max · Rinkhals & Anycubic LAN", "Anycubic Kobra 3 Max · Rinkhals та Anycubic LAN", "Anycubic Kobra 3 Max · Rinkhals i Anycubic LAN", "Anycubic Kobra 3 Max · Rinkhals et Anycubic LAN", "Anycubic Kobra 3 Max · Rinkhals y Anycubic LAN"],
+  ["Prüft und repariert Orca-G-Code für den Anycubic Kobra 3 Max, gleicht Mehrfarb-Filamente für ACE Pro ab und überträgt geprüfte Kopien per LAN in den Druckerspeicher.", "Inspects and repairs Orca G-code for the Anycubic Kobra 3 Max, aligns multi-color filaments for ACE Pro, and uploads verified copies over LAN to printer storage.", "Перевіряє та виправляє G-code з Orca для Anycubic Kobra 3 Max, узгоджує багатоколірні філаменти для ACE Pro та завантажує перевірені копії через LAN у пам’ять принтера.", "Sprawdza i naprawia G-code z Orca dla Anycubic Kobra 3 Max, dopasowuje wielokolorowe filamenty dla ACE Pro i przesyła zweryfikowane kopie przez LAN do pamięci drukarki.", "Vérifie et répare le G-code Orca pour l’Anycubic Kobra 3 Max, aligne les filaments multicolores pour l’ACE Pro et transfère les copies vérifiées en LAN vers la mémoire de l’imprimante.", "Inspecciona y repara el G-code de Orca para la Anycubic Kobra 3 Max, alinea filamentos multicolor para ACE Pro y sube copias verificadas por LAN a la memoria de la impresora."],
+  ["So funktioniert’s", "How it works", "Як це працює", "Jak to działa", "Comment ça marche", "Cómo funciona"],
+  ["1. Platte(n) laden:", "1. Load plate(s):", "1. Завантажити платформи:", "1. Wczytaj płytę/płyty:", "1. Charger le(s) plateau(x) :", "1. Cargar placa(s):"],
+  ["Einzelne Platte oder alle geslicten Platten aus Orca übernehmen oder eine .gcode-/.gcode.3mf-Datei öffnen.", "Import a single plate or all sliced plates from Orca, or open a .gcode / .gcode.3mf file.", "Імпортуйте одну або всі нарізані платформи з Orca чи відкрийте файл .gcode / .gcode.3mf.", "Zaimportuj jedną lub wszystkie pocięte płyty z Orca albo otwórz plik .gcode / .gcode.3mf.", "Importez un plateau ou tous les plateaux tranchés depuis Orca, ou ouvrez un fichier .gcode / .gcode.3mf.", "Importa una o todas las placas laminadas desde Orca, o abre un archivo .gcode / .gcode.3mf."],
+  ["2. Prüfen & Fixen:", "2. Inspect & Fix:", "2. Перевірити та виправити:", "2. Sprawdź i napraw:", "2. Vérifier et réparer :", "2. Revisar y reparar:"],
+  ["Inkompatible Orca-Zeilen werden entfernt, Filamente exakt mit den genutzten Werkzeugen (T0–T7) abgeglichen und Rinkhals-Objekt- sowie Vorschaudaten ergänzt.", "Incompatible Orca lines are removed, filaments are synced to the exact tools used (T0–T7), and Rinkhals object and preview metadata are added.", "Несумісні рядки Orca видаляються, філаменти узгоджуються з використаними інструментами (T0–T7), додаються дані об’єктів і попереднього перегляду Rinkhals.", "Usuwane są niezgodne linie Orca, filamenty są dopasowywane do użytych narzędzi (T0–T7), a dane obiektów i podglądu Rinkhals są uzupełniane.", "Les lignes Orca incompatibles sont supprimées, les filaments alignés sur les outils utilisés (T0–T7) et les données d’objets et d’aperçu Rinkhals ajoutées.", "Se eliminan líneas incompatibles de Orca, se sincronizan los filamentos con las herramientas usadas (T0–T7) y se añaden datos de objetos y vista previa para Rinkhals."],
+  ["3. Hochladen & Starten:", "3. Upload & Print:", "3. Завантажити та друкувати:", "3. Prześlij i drukuj:", "3. Transférer et imprimer :", "3. Subir e imprimir:"],
+  ["Der Fixer erkennt Moonraker (inkl. Port-7125-Fallback) oder Anycubic LAN automatisch. Ein Upload speichert zuerst nur die Datei; mit Moonraker bestätigst du den Druckstart danach separat.", "The Fixer auto-detects Moonraker (including port 7125 fallback) or Anycubic LAN. Uploading only stores the file first; with Moonraker you confirm starting the print separately.", "Fixer автоматично розпізнає Moonraker (включно з резервним портом 7125) або Anycubic LAN. Завантаження лише зберігає файл; у Moonraker старт друку підтверджується окремо.", "Fixer automatycznie wykrywa Moonraker (z zapasowym portem 7125) lub Anycubic LAN. Przesłanie tylko zapisuje plik; w Moonraker start druku potwierdzasz osobno.", "Le Fixer détecte automatiquement Moonraker (avec repli sur le port 7125) ou Anycubic LAN. Le transfert enregistre uniquement le fichier ; avec Moonraker, vous confirmez le démarrage séparément.", "El Fixer detecta automáticamente Moonraker (con respaldo en puerto 7125) o Anycubic LAN. La subida solo guarda el archivo; con Moonraker confirmas el inicio de impresión por separado."],
+  ["Live-Status, LAN & Tipps", "Live status, LAN & tips", "Стан наживо, LAN і поради", "Status na żywo, LAN i wskazówki", "État en direct, LAN et astuces", "Estado en vivo, LAN y consejos"],
+  ["Druckerstatus prüfen zeigt Düsen-/Heizbett-Temperaturen, Live-Fortschritt, Schicht, Restzeit/ETA, ACE-Pro-Slots und die Druckerkamera.", "Check printer status displays nozzle/bed temperatures, live progress, layer, remaining time/ETA, ACE Pro slots, and the printer camera.", "Перевірка стану показує температури сопла й столу, прогрес друку, шар, залишок часу/ETA, слоти ACE Pro та камеру принтера.", "Sprawdzenie statusu pokazuje temperatury dyszy i stołu, postęp druku, warstwę, pozostały czas/ETA, sloty ACE Pro oraz kamerę drukarki.", "Vérifier l’état affiche les températures buse/plateau, la progression, la couche, le temps restant/ETA, les emplacements ACE Pro et la caméra.", "Comprobar estado muestra temperaturas de boquilla y cama, progreso en vivo, capa, tiempo restante/ETA, ranuras ACE Pro y la cámara."],
+  ["Im LAN suchen findet Kobra-3-Max-Drucker per SSDP-Aufruf (239.255.255.250) – zusätzlich werden alle gespeicherten Orca-Profile durchsucht.", "Scan LAN discovers Kobra 3 Max printers via a single SSDP query (239.255.255.250), in addition to checking all saved Orca printer profiles.", "Пошук у LAN знаходить принтери Kobra 3 Max одним SSDP-запитом (239.255.255.250), додатково перевіряються всі збережені профілі Orca.", "Szukaj w LAN znajduje drukarki Kobra 3 Max pojedynczym zapytaniem SSDP (239.255.255.250), oprócz sprawdzania zapisanych profili Orca.", "Rechercher en LAN détecte les Kobra 3 Max via une seule requête SSDP (239.255.255.250), en plus de tous les profils Orca enregistrés.", "Buscar en LAN detecta impresoras Kobra 3 Max con una sola consulta SSDP (239.255.255.250), además de revisar todos los perfiles guardados en Orca."],
+  ["Ausgegraute Buttons zeigen beim Überfahren oder Antippen sofort den genauen Grund an.", "Hover or tap any disabled button to immediately see why it is locked.", "Наведіть або торкніться неактивної кнопки, щоб одразу побачити причину блокування.", "Najedź lub kliknij nieaktywny przycisk, aby od razu zobaczyć powód blokady.", "Survolez ou touchez un bouton désactivé pour voir immédiatement pourquoi il est verrouillé.", "Pasa el cursor o toca cualquier botón desactivado para ver al instante el motivo."],
+  ["Vorschauansicht", "Preview mode", "Режим перегляду", "Tryb podglądu", "Mode d’aperçu", "Modo de vista previa"],
+  ["3D G-Code Viewer", "3D G-Code Viewer", "3D-переглядач G-code", "Podgląd 3D G-code", "Visionneuse G-code 3D", "Visor G-code 3D"],
+  ["Vorschaubilder", "Thumbnails", "Мініатюри", "Miniatury", "Miniatures", "Miniaturas"],
+  ["3D", "3D", "3D", "3D", "3D", "3D"],
+  ["Oben", "Top", "Згори", "Góra", "Dessus", "Arriba"],
+  ["Vorne", "Front", "Спереду", "Przód", "Face", "Frente"],
+  ["Vergrößern", "Zoom in", "Збільшити", "Powiększ", "Zoom avant", "Acercar"],
+  ["Verkleinern", "Zoom out", "Зменшити", "Pomniejsz", "Zoom arrière", "Alejar"],
+  ["Ansicht zurücksetzen", "Reset view", "Скинути вигляд", "Resetuj widok", "Réinitialiser la vue", "Restablecer vista"],
+  ["Vergrößern / Verkleinern", "Expand / collapse", "Розгорнути / згорнути", "Rozwiń / zwiń", "Agrandir / réduire", "Ampliar / reducir"],
+  ["3D-Vorschau laden", "Load 3D preview", "Завантажити 3D-перегляд", "Wczytaj podgląd 3D", "Charger l’aperçu 3D", "Cargar vista 3D"],
+  ["Schichten abspielen", "Play layers", "Відтворити шари", "Odtwórz warstwy", "Lire les couches", "Reproducir capas"],
+  ["Ziehen: Drehen · Rechtsklick / Shift: Verschieben · Mausrad: Zoom", "Drag: Orbit · Right-click / Shift: Pan · Wheel: Zoom", "Перетягування: обертання · ПКМ / Shift: зсув · Колесо: масштаб", "Przeciągnij: obrót · PPM / Shift: przesunięcie · Kółko: zoom", "Glisser : tourner · Clic droit / Maj : déplacer · Molette : zoom", "Arrastrar: rotar · Clic derecho / Shift: mover · Rueda: zoom"],
+  ["3D-Vorschau wird geladen …", "Loading 3D preview …", "Завантаження 3D-перегляду …", "Wczytywanie podglądu 3D …", "Chargement de l’aperçu 3D …", "Cargando vista previa 3D …"],
+  ["3D-Vorschau wird geladen ({0} %) …", "Loading 3D preview ({0}%) …", "Завантаження 3D-перегляду ({0} %) …", "Wczytywanie podglądu 3D ({0}%) …", "Chargement de l’aperçu 3D ({0} %) …", "Cargando vista previa 3D ({0} %) …"],
+  ["Große Datei ({0} MB) – 3D-Ansicht bei Bedarf laden.", "Large file ({0} MB) — load 3D view on demand.", "Великий файл ({0} МБ) — завантажте 3D-перегляд за потреби.", "Duży plik ({0} MB) — wczytaj widok 3D na żądanie.", "Fichier volumineux ({0} Mo) — chargez la vue 3D à la demande.", "Archivo grande ({0} MB) — carga la vista 3D bajo demanda."],
+  ["Keine 3D-Druckbahnen erkannt.", "No 3D extrusion paths detected.", "Не знайдено 3D-траєкторій екструзії.", "Nie wykryto ścieżek ekstruzji 3D.", "Aucune trajectoire d’extrusion 3D détectée.", "No se detectaron trayectorias de extrusión 3D."],
+  ["3D-Vorschau konnte nicht geladen werden.", "Could not load 3D preview.", "Не вдалося завантажити 3D-перегляд.", "Nie udało się wczytać podglądu 3D.", "Impossible de charger l’aperçu 3D.", "No se pudo cargar la vista previa 3D."],
+  ["Schicht {0} / {1}", "Layer {0} / {1}", "Шар {0} / {1}", "Warstwa {0} / {1}", "Couche {0} / {1}", "Capa {0} / {1}"],
+  ["{0} Schichten", "{0} layers", "{0} шарів", "{0} warstw", "{0} couches", "{0} capas"],
+  ["{0} Segmente", "{0} segments", "{0} сегментів", "{0} segmentów", "{0} segments", "{0} segmentos"],
+  ["Supports anzeigen", "Show supports", "Показати підтримки", "Pokaż podpory", "Afficher les supports", "Mostrar soportes"],
+  ["In dieser Datei sind keine Supports enthalten.", "This file does not contain any supports.", "Цей файл не містить підтримок.", "Ten plik nie zawiera podpór.", "Ce fichier ne contient aucun support.", "Este archivo no contiene soportes."],
+  ["Druckfortschritt", "Print progress", "Прогрес друку", "Postęp druku", "Progression de l’impression", "Progreso de impresión"],
+  ["Druckt", "Printing", "Друкує", "Drukuje", "Impression", "Imprimiendo"],
+  ["Pausiert", "Paused", "Пауза", "Wstrzymano", "En pause", "En pausa"],
+  ["Bereit", "Ready", "Готово", "Gotowa", "Prête", "Lista"],
+  ["Fertig", "Complete", "Завершено", "Zakończono", "Terminé", "Completado"],
+  ["Abgebrochen", "Cancelled", "Скасовано", "Anulowano", "Annulé", "Cancelado"],
+  ["Fehler", "Error", "Помилка", "Błąd", "Erreur", "Error"],
+  ["Unbekannt", "Unknown", "Невідомо", "Nieznany", "Inconnu", "Desconocido"],
+  ["Düse", "Nozzle", "Сопло", "Dysza", "Buse", "Boquilla"],
+  ["Heizbett", "Heatbed", "Стіл", "Stół", "Plateau", "Cama"],
+  ["Lüfter", "Fan", "Вентилятор", "Wentylator", "Ventilateur", "Ventilador"],
+  ["Tempo", "Speed", "Швидкість", "Prędkość", "Vitesse", "Velocidad"],
+  ["Fluss", "Flow", "Потік", "Przepływ", "Débit", "Flujo"],
+  ["Schicht", "Layer", "Шар", "Warstwa", "Couche", "Capa"],
+  ["Laufzeit", "Elapsed", "Минуло", "Czas trwania", "Écoulé", "Transcurrido"],
+  ["Restzeit", "Remaining", "Залишилось", "Pozostało", "Restant", "Restante"],
+  ["Filament", "Filament", "Філамент", "Filament", "Filament", "Filamento"],
+  ["Leer", "Empty", "Порожньо", "Pusty", "Vide", "Vacío"],
+  ["Aus", "Off", "Вимк.", "Wył.", "Arrêt", "Apagado"],
+  ["Ziel {0} °C", "Target {0} °C", "Ціль {0} °C", "Cel {0} °C", "Cible {0} °C", "Objetivo {0} °C"],
+  ["Aktualisiert {0}", "Updated {0}", "Оновлено {0}", "Zaktualizowano {0}", "Mis à jour {0}", "Actualizado {0}"],
+  ["Objekt: {0}", "Object: {0}", "Об’єкт: {0}", "Obiekt: {0}", "Objet : {0}", "Objeto: {0}"],
+  ["Fertig ca. {0}", "ETA ~{0}", "Готово ~{0}", "Koniec ok. {0}", "Fin vers {0}", "Fin aprox. {0}"],
+  ["Aktiv: T{0}", "Active: T{0}", "Активний: T{0}", "Aktywny: T{0}", "Actif : T{0}", "Activo: T{0}"],
+  ["Kamera-Platzhalter: Kobra 3 Max druckt das Kobra-Fixer-Logo", "Camera placeholder: Kobra 3 Max printing the Kobra Fixer logo", "Заглушка камери: Kobra 3 Max друкує логотип Kobra Fixer", "Podgląd zastępczy kamery: Kobra 3 Max drukuje logo Kobra Fixer", "Aperçu de secours de la caméra : Kobra 3 Max imprimant le logo Kobra Fixer", "Imagen de marcador de cámara: Kobra 3 Max imprimiendo el logotipo de Kobra Fixer"],
+  ["Kameraserver antwortet nicht. Prüfe die Kamera am Drucker oder lade sie neu.", "Camera server is not responding. Check the printer camera or reload it.", "Сервер камери не відповідає. Перевірте камеру на принтері або оновіть її.", "Serwer kamery nie odpowiada. Sprawdź kamerę w drukarce lub odśwież ją.", "Le serveur caméra ne répond pas. Vérifiez la caméra sur l’imprimante ou rechargez-la.", "El servidor de cámara no responde. Comprueba la cámara en la impresora o recárgala."],
 ];
 const fixedMessages = new Map();
 const parameterizedMessages = [];
@@ -325,13 +437,25 @@ function localText(source) {
 
 function renderMessage(element, {source, separator, attribute}) {
   const text = Array.isArray(source) ? source.map(localText).join(separator) : localText(source);
-  if (attribute) element.setAttribute(attribute, text);
-  else element.textContent = text;
+  if (attribute) {
+    if (text) element.setAttribute(attribute, text);
+    else element.removeAttribute(attribute);
+  } else element.textContent = text;
 }
 
 function setMessage(element, source, separator = ' ', attribute = '') {
+  let entries = displayedMessages.get(element);
+  if (!entries) {
+    entries = new Map();
+    displayedMessages.set(element, entries);
+  }
+  if (attribute && !source) {
+    entries.delete(attribute);
+    element.removeAttribute(attribute);
+    return;
+  }
   const message = {source, separator, attribute};
-  displayedMessages.set(element, message);
+  entries.set(attribute, message);
   element.setAttribute('data-kobra-message', '');
   renderMessage(element, message);
 }
@@ -363,15 +487,18 @@ function initLanguage() {
   }};
   for (const node of document.querySelectorAll('[data-i18n]')) setMessage(node, node.textContent);
   for (const node of document.querySelectorAll('[data-i18n-attrs]')) {
-    const attribute = node.dataset.i18nAttrs;
-    setMessage(node, node.getAttribute(attribute), ' ', attribute);
+    for (const part of node.dataset.i18nAttrs.split(',')) {
+      const attribute = part.trim();
+      if (attribute) setMessage(node, node.getAttribute(attribute), ' ', attribute);
+    }
   }
   function select(locale) {
     localeIndex = LANGUAGES.indexOf(locale);
     document.documentElement.lang = locale;
     try { localStorage.setItem('kobra-fixer-language', locale); } catch {}
     for (const node of document.querySelectorAll('[data-kobra-message]')) {
-      renderMessage(node, displayedMessages.get(node));
+      const entries = displayedMessages.get(node);
+      if (entries) for (const message of entries.values()) renderMessage(node, message);
     }
     for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.locale === locale));
   }

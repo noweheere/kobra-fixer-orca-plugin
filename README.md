@@ -4,7 +4,7 @@ Ein Orca-Plugin mit eigenem Tab für den **Anycubic Kobra 3 Max mit Original-Fir
 
 > Community-Projekt eines Nichtprogrammierers, per Vibe Coding mit KI entwickelt. Unabhängig von Anycubic und OrcaSlicer.
 
-## Version 0.5.4
+## Version 0.5.5
 
 Das universelle Paket ist für Windows, macOS und Linux mit x86-64 oder ARM64 vorgesehen. Voraussetzung ist ein OrcaSlicer- oder OrcaMCP-Build ab 2.5.0 mit aktivierter Python-Plugin-Unterstützung und Pages-API. Das reine Python-Paket benötigt keine zusätzlichen Module. Details zur Plugin-Installation stehen in der [offiziellen Orca-Dokumentation](https://www.orcaslicer.com/wiki/plugins_getting_started/).
 
@@ -67,4 +67,4 @@ Der Python-Test nutzt lokale OrcaMCP-, Moonraker- und Anycubic-LAN-Testendpunkte
 
 ## Orca Cloud Plugin Hub
 
-Der [Orca Cloud Plugin Hub](https://cloud.orcaslicer.com/p/326d38356d10) ist die Veröffentlichungsseite des Plugins. Die universelle Upload-Datei für Version 0.5.4 erzeugst du mit `python build.py --hub-dir dist`. Die Schritte für Hub-Versionen stehen in [PLUGIN-HUB.md](PLUGIN-HUB.md).
+Der [Orca Cloud Plugin Hub](https://cloud.orcaslicer.com/p/326d38356d10) ist die Veröffentlichungsseite des Plugins. Die universelle Upload-Datei für Version 0.5.5 erzeugst du mit `python build.py --hub-dir dist`. Die Schritte für Hub-Versionen stehen in [PLUGIN-HUB.md](PLUGIN-HUB.md).

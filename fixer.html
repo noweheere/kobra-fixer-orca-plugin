@@ -4,24 +4,31 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Kobra-Fixer für Orca</title>
+<link rel="icon" type="image/png" href="/* ORCA_FIXER_ICON_DATA_URL */">
 <style>/* ORCA_FIXER_CSS */</style>
 </head>
 <body>
 <main>
 <header class="page-header">
-<div><h1>Kobra-Fixer</h1>
-<p data-i18n>G-Code für den Anycubic Kobra 3 Max prüfen, reparieren und in den Druckerspeicher übertragen.</p></div>
+<div class="brand-header"><img class="brand-icon" src="/* ORCA_FIXER_ICON_DATA_URL */" alt="" width="48" height="48"><div><h1>Kobra-Fixer</h1>
+<p data-i18n>G-Code für den Anycubic Kobra 3 Max prüfen, reparieren und in den Druckerspeicher übertragen.</p></div></div>
 <div class="page-controls">
-<label class="scale-picker"><span data-i18n>Ansichtsgröße</span>
-<select id="viewScale">
+<label class="scale-picker" title="Ansichtsgröße" data-i18n-attrs="title"><svg class="ctrl-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 20.5 20.5M10.5 7.5v6M7.5 10.5h6"/></svg>
+<select id="viewScale" aria-label="Ansichtsgröße" data-i18n-attrs="aria-label">
 <option value="90">90 %</option>
 <option value="100" selected>100 %</option>
 <option value="115">115 %</option>
 <option value="130">130 %</option>
 <option value="150">150 %</option>
 </select></label>
+<label class="theme-picker" title="Design" data-i18n-attrs="title"><svg class="ctrl-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg>
+<select id="themeMode" aria-label="Design" data-i18n-attrs="aria-label">
+<option value="system" selected data-i18n>System</option>
+<option value="light" data-i18n>Hell</option>
+<option value="dark" data-i18n>Dunkel</option>
+</select></label>
 <details class="language-picker" id="languagePicker">
-<summary data-i18n>Sprache</summary>
+<summary class="icon-trigger" aria-label="Sprache" title="Sprache" data-i18n-attrs="aria-label,title"><svg class="ctrl-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3.5 9h17M3.5 15h17"/></svg></summary>
 <div class="language-options" role="group" aria-label="Sprache" data-i18n-attrs="aria-label">
 <button type="button" data-locale="de" lang="de">Deutsch</button>
 <button type="button" data-locale="en" lang="en">English</button>
@@ -32,6 +39,26 @@
 </div>
 <output id="languageStatus" aria-live="polite"></output>
 </details>
+<details class="help-picker" id="helpPicker">
+<summary class="icon-trigger" aria-label="Hilfe" title="Hilfe" data-i18n-attrs="aria-label,title"><svg class="ctrl-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.4 9.2a2.6 2.6 0 0 1 5 .8c0 1.7-2.4 2.1-2.4 3.4M12 17h.01"/></svg></summary>
+<div class="help-popover" role="region" aria-label="Hilfe und Informationen" data-i18n-attrs="aria-label">
+<div class="help-head"><img src="/* ORCA_FIXER_ICON_DATA_URL */" alt="" width="28" height="28"><div><strong>Kobra-Fixer v1.1.5</strong><span data-i18n>Anycubic Kobra 3 Max · Rinkhals &amp; Anycubic LAN</span></div></div>
+<p data-i18n>Prüft und repariert Orca-G-Code für den Anycubic Kobra 3 Max, gleicht Mehrfarb-Filamente für ACE Pro ab und überträgt geprüfte Kopien per LAN in den Druckerspeicher.</p>
+<h3 data-i18n>So funktioniert’s</h3>
+<ol class="help-steps">
+<li><strong data-i18n>1. Platte(n) laden:</strong> <span data-i18n>Einzelne Platte oder alle geslicten Platten aus Orca übernehmen oder eine .gcode-/.gcode.3mf-Datei öffnen.</span></li>
+<li><strong data-i18n>2. Prüfen &amp; Fixen:</strong> <span data-i18n>Inkompatible Orca-Zeilen werden entfernt, Filamente exakt mit den genutzten Werkzeugen (T0–T7) abgeglichen und Rinkhals-Objekt- sowie Vorschaudaten ergänzt.</span></li>
+<li><strong data-i18n>3. Hochladen &amp; Starten:</strong> <span data-i18n>Der Fixer erkennt Moonraker (inkl. Port-7125-Fallback) oder Anycubic LAN automatisch. Ein Upload speichert zuerst nur die Datei; mit Moonraker bestätigst du den Druckstart danach separat.</span></li>
+</ol>
+<h3 data-i18n>Live-Status, LAN &amp; Tipps</h3>
+<ul class="help-tips">
+<li data-i18n>Druckerstatus prüfen zeigt Düsen-/Heizbett-Temperaturen, Live-Fortschritt, Schicht, Restzeit/ETA, ACE-Pro-Slots und die Druckerkamera.</li>
+<li data-i18n>Im LAN suchen findet Kobra-3-Max-Drucker per SSDP-Aufruf (239.255.255.250) – zusätzlich werden alle gespeicherten Orca-Profile durchsucht.</li>
+<li data-i18n>Ausgegraute Buttons zeigen beim Überfahren oder Antippen sofort den genauen Grund an.</li>
+</ul>
+<small class="help-foot" data-i18n>Community-Projekt eines Nichtprogrammierers, per Vibe Coding mit KI entwickelt. Unabhängig von Anycubic und OrcaSlicer.</small>
+</div>
+</details>
 </div>
 </header>
 <div class="workspace">
@@ -40,11 +67,13 @@
 <div class="actions"><button id="recentExport" type="button" class="primary" data-i18n>Geslicte Platte aus Orca wählen</button><button id="projectExport" type="button" data-i18n>Alle geslicten Platten übernehmen</button></div>
 <output id="recentState" aria-live="polite"></output>
 <progress id="recentProgress" max="100" aria-label="Orca-Übernahme" hidden data-i18n-attrs="aria-label"></progress>
+<div class="snake-progress" aria-hidden="true"><span class="snake-dots"></span><span class="snake-body"><span class="snake-tail"></span><span class="snake-segments"></span><span class="snake-head"><span class="snake-eye snake-eye-top"></span><span class="snake-eye snake-eye-bot"></span><span class="snake-tongue"></span></span></span></div>
 <p><label for="file" data-i18n>Oder G-Code oder geslictes Orca-Paket öffnen</label></p>
 <span class="file-picker"><input id="file" type="file" accept=".gcode,.3mf"><span class="file-picker-button" data-i18n aria-hidden="true">Datei auswählen</span><span class="file-name" id="fileName" data-i18n aria-hidden="true">Keine Datei ausgewählt</span></span>
 <div id="archiveChoice" class="actions" hidden><label for="archivePlate" data-i18n>Platte im Orca-Paket</label><select id="archivePlate"></select></div>
 <output id="status" aria-live="polite" data-i18n>Wähle die geslicte Platte oder eine Datei.</output>
 <progress id="scanProgress" max="100" aria-label="Dateiprüfung" hidden data-i18n-attrs="aria-label"></progress>
+<div class="snake-progress" aria-hidden="true"><span class="snake-dots"></span><span class="snake-body"><span class="snake-tail"></span><span class="snake-segments"></span><span class="snake-head"><span class="snake-eye snake-eye-top"></span><span class="snake-eye snake-eye-bot"></span><span class="snake-tongue"></span></span></span></div>
 <div id="jobResults" class="job-results" hidden>
 <div id="report" class="findings" hidden>
 <h2 id="reportTitle" data-i18n>Prüfergebnis</h2>
@@ -53,8 +82,48 @@
 <h3 data-i18n>Rinkhals-Ergänzungen</h3><ul id="rinkhalsChanges"></ul>
 </div>
 <div id="previews" class="previews" hidden>
+<div class="preview-tabs" role="tablist" aria-label="Vorschauansicht" data-i18n-attrs="aria-label">
+<button id="previewTab3d" type="button" role="tab" aria-selected="true" data-i18n>3D G-Code Viewer</button>
+<button id="previewTabThumbs" type="button" role="tab" aria-selected="false" data-i18n>Vorschaubilder</button>
+</div>
+<div id="gcodeViewer" class="gcode-viewer">
+<div class="gcode-toolbar">
+<div class="gcode-views">
+<button id="gcodeView3d" type="button" data-i18n>3D</button>
+<button id="gcodeViewTop" type="button" data-i18n>Oben</button>
+<button id="gcodeViewFront" type="button" data-i18n>Vorne</button>
+</div>
+<div class="gcode-tools">
+<button id="gcodeZoomIn" type="button" aria-label="Vergrößern" title="Vergrößern" data-i18n-attrs="aria-label,title">+</button>
+<button id="gcodeZoomOut" type="button" aria-label="Verkleinern" title="Verkleinern" data-i18n-attrs="aria-label,title">−</button>
+<button id="gcodeReset" type="button" aria-label="Ansicht zurücksetzen" title="Ansicht zurücksetzen" data-i18n-attrs="aria-label,title">↻</button>
+<button id="gcodeExpand" type="button" aria-label="Vergrößern / Verkleinern" title="Vergrößern / Verkleinern" data-i18n-attrs="aria-label,title">⤢</button>
+</div>
+</div>
+<div id="gcodeViewport" class="gcode-viewport">
+<canvas id="gcodeCanvas"></canvas>
+<div id="gcodeOverlay" class="gcode-overlay" hidden>
+<output id="gcodeLoadStatus" aria-live="polite"></output>
+<button id="gcodeLoadBtn" type="button" class="primary" hidden data-i18n>3D-Vorschau laden</button>
+</div>
+<div id="gcodeHud" class="gcode-hud" hidden></div>
+</div>
+<div id="gcodeControls" class="gcode-controls" hidden>
+<div class="gcode-layer-row">
+<button id="gcodePlay" type="button" aria-label="Schichten abspielen" title="Schichten abspielen" data-i18n-attrs="aria-label,title">▶</button>
+<input id="gcodeLayer" type="range" min="1" max="1" value="1" aria-label="Schicht" data-i18n-attrs="aria-label">
+<span id="gcodeLayerLabel" class="gcode-layer-label"></span>
+</div>
+<div class="gcode-options-row">
+<label id="gcodeSupportsWrap" class="gcode-toggle"><input id="gcodeShowSupports" type="checkbox" checked><span data-i18n>Supports anzeigen</span></label>
+<small class="gcode-hint" data-i18n>Ziehen: Drehen · Rechtsklick / Shift: Verschieben · Mausrad: Zoom</small>
+</div>
+</div>
+</div>
+<div id="thumbPreviews" class="thumb-previews" hidden>
 <figure id="filePreview" hidden><img id="filePreviewImage" alt="Druckvorschau" data-i18n-attrs="alt"><figcaption id="filePreviewCaption"></figcaption></figure>
 <figure id="topPreview" hidden><img id="topPreviewImage" alt="Draufsicht der Platte" data-i18n-attrs="alt"><figcaption data-i18n>Draufsicht der Platte</figcaption></figure>
+</div>
 </div>
 </div>
 <div class="actions">
@@ -67,6 +136,7 @@
 <h3 id="batchTitle" data-i18n>Platten und Uploads</h3>
 <output id="batchStatus" aria-live="polite"></output>
 <ul id="batchList"></ul>
+<div class="actions"><button id="uploadAll" type="button" class="primary" disabled data-i18n>Alle nacheinander hochladen</button></div>
 </section>
 <form id="saveAsForm" hidden>
 <label for="saveTarget" id="saveTargetLabel" data-i18n>Dateiname (.gcode)</label>
@@ -76,6 +146,7 @@
 <output id="saveStatus" aria-live="polite"></output>
 <output id="zipStatus" aria-live="polite"></output>
 <progress id="zipProgress" max="100" aria-label="ZIP-Erstellung" hidden data-i18n-attrs="aria-label"></progress>
+<div class="snake-progress" aria-hidden="true"><span class="snake-dots"></span><span class="snake-body"><span class="snake-tail"></span><span class="snake-segments"></span><span class="snake-head"><span class="snake-eye snake-eye-top"></span><span class="snake-eye snake-eye-bot"></span><span class="snake-tongue"></span></span></span></div>
 <details class="accessory-panel"><summary data-i18n>Orca-Paket, Vorschau und ACE</summary>
 <fieldset id="accessories" disabled>
 <label for="preview" data-i18n>Druckvorschau (optional)</label><span class="file-picker"><input id="preview" type="file" accept="image/*"><span class="file-picker-button" data-i18n aria-hidden="true">Datei auswählen</span><span class="file-name" id="previewName" data-i18n aria-hidden="true">Keine Datei ausgewählt</span></span>
@@ -91,24 +162,56 @@
 </fieldset></details>
 </section>
 <section class="printer-panel" aria-labelledby="uploadTitle">
-<h2 id="uploadTitle" data-i18n>An den Drucker senden</h2>
-<p data-i18n>Der Fixer erkennt Moonraker oder Anycubic LAN am gewählten Drucker. Ein Upload speichert die gefixte Datei. Mit Moonraker kannst du den Druck danach separat bestätigen.</p>
+<h2 id="uploadTitle" data-i18n>Drucker &amp; Live-Status</h2>
 <label for="printerHost" data-i18n>Druckeradresse (private IPv4)</label>
 <div class="actions">
 <input id="printerHost" type="text" inputmode="decimal" autocomplete="off" placeholder="z. B. 192.168.1.50" aria-describedby="printerDetection" data-i18n-attrs="placeholder">
 <button id="detectPrinter" type="button" data-i18n>Aus Orca übernehmen</button>
+<button id="scanPrinters" type="button" data-i18n>Im LAN suchen</button>
 <button id="checkPrinter" type="button" disabled data-i18n>Druckerstatus prüfen</button>
 </div>
+<div id="printerResults" hidden><label for="printerList" data-i18n>Gefundene Drucker</label><select id="printerList"></select></div>
 <output id="printerDetection" aria-live="polite"></output>
-<details id="cameraPanel" hidden open>
+<section id="printerTelemetry" class="telemetry-card" aria-label="Live-Druckerstatus" hidden data-i18n-attrs="aria-label">
+<div class="telemetry-head">
+<span id="telemetryState" class="telemetry-pill" data-state="unknown"><span class="telemetry-dot" aria-hidden="true"></span><span id="telemetryStateText"></span></span>
+<span id="telemetryMeta" class="telemetry-meta"></span>
+</div>
+<div id="telemetryMetrics" class="telemetry-metrics"></div>
+<div id="telemetryJob" class="telemetry-job" hidden>
+<div class="telemetry-job-head">
+<strong id="telemetryJobName"></strong>
+<span id="telemetryJobPct" class="telemetry-job-pct"></span>
+</div>
+<div id="telemetryJobSub" class="telemetry-job-sub" hidden></div>
+<progress id="livePrintProgress" max="100" aria-label="Druckfortschritt" hidden data-i18n-attrs="aria-label"></progress>
+<div class="snake-progress" aria-hidden="true"><span class="snake-dots"></span><span class="snake-body"><span class="snake-tail"></span><span class="snake-segments"></span><span class="snake-head"><span class="snake-eye snake-eye-top"></span><span class="snake-eye snake-eye-bot"></span><span class="snake-tongue"></span></span></span></div>
+<div id="telemetryJobStats" class="telemetry-job-stats"></div>
+</div>
+<div id="telemetryAce" class="telemetry-ace" hidden>
+<div class="telemetry-ace-head">
+<span class="telemetry-ace-title">ACE Pro</span>
+<span id="telemetryAceActive" class="telemetry-ace-active"></span>
+</div>
+<div id="telemetryAceSlots" class="telemetry-ace-slots"></div>
+</div>
+</section>
+<details id="cameraPanel" open>
 <summary data-i18n>Druckerkamera</summary>
+<div id="cameraStage" class="camera-stage" hidden>
 <img id="cameraStream" alt="Livebild der Druckerkamera" referrerpolicy="no-referrer" hidden data-i18n-attrs="alt">
+<img id="cameraBuffer" alt="" aria-hidden="true" referrerpolicy="no-referrer" hidden>
+</div>
+<figure id="cameraPlaceholder" class="camera-placeholder">
+<img src="/* ORCA_FIXER_CAMERA_PLACEHOLDER_DATA_URL */" alt="Kamera-Platzhalter: Kobra 3 Max druckt das Kobra-Fixer-Logo" data-i18n-attrs="alt">
+<figcaption id="cameraPlaceholderBadge" class="camera-placeholder-badge" data-i18n>Kein Livebild</figcaption>
+</figure>
 <output id="cameraStatus" aria-live="polite"></output>
+<div id="cameraActions" class="actions camera-actions" hidden><button id="reloadCamera" type="button" data-i18n>Kamera neu laden</button></div>
 </details>
 <div class="firmware-field"><label for="firmwareMode" data-i18n>Reparaturmodus</label>
 <select id="firmwareMode">
-<option value="auto" selected data-i18n>Automatisch</option>
-<option value="stock" data-i18n>Original-Firmware</option>
+<option value="stock" selected data-i18n>Original-Firmware</option>
 <option value="moonraker">Rinkhals / Moonraker</option>
 </select></div>
 <div class="actions"><button id="upload" class="primary" disabled data-i18n>In den Druckerspeicher hochladen</button></div>
@@ -118,6 +221,7 @@
 </div>
 <output id="uploadStatus" aria-live="polite"></output>
 <progress id="uploadProgress" max="100" aria-label="Drucker-Upload" hidden data-i18n-attrs="aria-label"></progress>
+<div class="snake-progress" aria-hidden="true"><span class="snake-dots"></span><span class="snake-body"><span class="snake-tail"></span><span class="snake-segments"></span><span class="snake-head"><span class="snake-eye snake-eye-top"></span><span class="snake-eye snake-eye-bot"></span><span class="snake-tongue"></span></span></span></div>
 <div class="actions"><button id="startPrint" class="primary" type="button" disabled data-i18n>Druck starten</button></div>
 <div id="printConfirm" class="confirmation" hidden>
 <p id="printPrompt"></p>
@@ -127,6 +231,7 @@
 </section>
 </div>
 <footer><small data-i18n>Community-Projekt eines Nichtprogrammierers, per Vibe Coding mit KI entwickelt. Unabhängig von Anycubic und OrcaSlicer.</small></footer>
+<div id="disabledHint" role="tooltip" hidden></div>
 </main>
 <script id="localization">/* ORCA_FIXER_LOCALIZATION */</script>
 <script id="filter">
@@ -134,7 +239,75 @@ const encoder = new TextEncoder();
 const decoder = new TextDecoder('utf-8', {ignoreBOM:true});
 const rejected = new Set(['filament_adaptive_volumetric_speed', 'filament_adhesiveness_category',
   'filament_change_length', 'filament_change_length_nc', 'filament_colour_type']);
-const interested = /^;[ \t]*(?:HEADER_BLOCK_(?:START|END)|THUMBNAIL_BLOCK_(?:START|END)|thumbnail (?:begin|end)|generated by|Original slicer:|filament\b|filament_|bed_temperature_formula\b|printable_area\b|printer_model\b|exclude_object:|model_instances:|source_info:|referenced_tools\b|processed by MmuAcePatcher)/;
+const PROFILE_SPLIT = /;(?=(?:[^"]*"[^"]*")*[^"]*$)/;
+const COMMA_SPLIT = /,(?=(?:[^"]*"[^"]*")*[^"]*$)/;
+const SEMI_FILAMENT_KEYS = new Set([
+  'filament_type', 'filament_colour', 'extruder_colour', 'filament_multi_colour',
+  'default_filament_colour', 'filament_ids', 'filament_settings_id', 'filament_vendor',
+  'filament_notes', 'filament_start_gcode', 'filament_end_gcode', 'filament_extruder_variant',
+  'filament_ramming_parameters', 'filament_change_extrusion_role_gcode',
+  'filament_dev_ams_drying_ams_limitations', 'adaptive_pressure_advance_model',
+  'volumetric_speed_coefficients'
+]);
+const COLOR_FILAMENT_KEYS = new Set(['filament_colour', 'extruder_colour', 'filament_multi_colour']);
+const NON_FILAMENT_CONFIG_KEYS = new Set([
+  'printable_area', 'bed_exclude_area', 'extruder_offset', 'thumbnails',
+  'default_filament_profile', 'different_settings_to_system', 'extruder_ams_count',
+  'print_bed_min', 'print_bed_max', 'print_bed_size',
+  'first_layer_print_min', 'first_layer_print_max', 'first_layer_print_size',
+  'filament_plugin_config_overrides', 'filament_map_mode'
+]);
+const interested = /^;[ \t]*(?:HEADER_BLOCK_(?:START|END)|CONFIG_BLOCK_(?:START|END)|THUMBNAIL_BLOCK_(?:START|END)|thumbnail (?:begin|end)|generated by|Original slicer:|filament\b|filament_|extruder_colour\b|flush_volumes_|bed_temperature_formula\b|printable_area\b|printer_model\b|exclude_object:|model_instances:|source_info:|referenced_tools\b|processed by MmuAcePatcher|(?:stop )?printing object\b)/;
+
+function cleanObjectStem(raw) {
+  let s = String(raw || '').trim();
+  if (!s) return '';
+  s = s.replace(/\s+id:\d+\s+copy\s+\d+$/i, '').replace(/_id_\d+_copy_\d+$/i, '');
+  s = s.replace(/\.(?:stl|3mf|obj|step|stp|amf|gcode)$/i, '');
+  s = s.replace(/[\\/:*?"<>|]+/g, '_').replace(/\s+/g, ' ').replace(/^[\s._-]+|[\s._-]+$/g, '');
+  if (!s || /^(?:wipe|prime)[_\s-]*tower$/i.test(s)) return '';
+  return s.slice(0, 60).trim();
+}
+
+function polygonArea(points) {
+  if (!Array.isArray(points) || points.length < 3) return 0;
+  let sum = 0;
+  for (let i = 0; i < points.length; i++) {
+    const [x1, y1] = points[i], [x2, y2] = points[(i + 1) % points.length];
+    sum += x1 * y2 - x2 * y1;
+  }
+  return Math.abs(sum) * 0.5;
+}
+
+function pickLargestObject(activity, outlines) {
+  let best = '', bestScore = 0;
+  const merged = new Map();
+  for (const [raw, count] of activity.entries()) {
+    const stem = cleanObjectStem(raw);
+    if (!stem) continue;
+    merged.set(stem, (merged.get(stem) || 0) + count);
+  }
+  for (const [stem, score] of merged.entries()) {
+    if (score > bestScore) { bestScore = score; best = stem; }
+  }
+  if (best) return best;
+  for (const [raw, points] of outlines.entries()) {
+    const stem = cleanObjectStem(raw);
+    if (!stem) continue;
+    const area = polygonArea(points);
+    if (area > bestScore) { bestScore = area; best = stem; }
+  }
+  return best;
+}
+
+function renameUntitledPlateName(fileName, largestObject) {
+  const stem = cleanObjectStem(largestObject);
+  if (!stem || !fileName) return fileName;
+  const plateMatch = /^(?:untitled|unbenannt|orca)[-_\s]+(?:platte|plate)[-_\s]*(.+)$/i.exec(fileName);
+  if (plateMatch) return `${stem}-${plateMatch[1]}`;
+  if (/^(?:untitled|unbenannt)\.gcode$/i.test(fileName)) return `${stem}.gcode`;
+  return fileName;
+}
 
 // Read streams on WebViews that expose a reader without async iteration.
 async function* streamChunks(stream) {
@@ -176,8 +349,10 @@ async function inspect(file, active = () => true, update = () => {}) {
   if (signature[0] === 80 && signature[1] === 75) throw Error('3MF-/ZIP-Archive werden nicht unterstützt.');
   const bom = signature[0] === 239 && signature[1] === 187 && signature[2] === 191 ? 3 : 0;
   const fields = new Map(), edits = [], removed = new Map(), objects = new Set(), starts = new Set();
-  const tools = new Set(), thumbnails = [], outlines = new Map();
-  let headerEnd, headerStart, firstThumbBlock, lastThumbBlock, thumbnail, aceMarker, gcode = false;
+  const tools = new Set(), toolRecords = [], configRecords = [], thumbnails = [], outlines = new Map();
+  const objectActivity = new Map();
+  let headerEnd, headerStart, firstThumbBlock, lastThumbBlock, thumbnail, aceMarker, gcode = false, inConfigBlock = false;
+  let currentObject = '';
   let newline = '\n', row = 0;
   for await (const line of fileLines(file)) {
     if (++row % 100000 === 0) {
@@ -189,11 +364,14 @@ async function inspect(file, active = () => true, update = () => {}) {
     while (line.bytes[prefix] === 32 || line.bytes[prefix] === 9) prefix++;
     const bytes = line.bytes.subarray(prefix);
     const first = bytes[0];
-    if (first === 71 || first === 77) gcode = true;
+    if (first === 71 || first === 77) {
+      gcode = true;
+      if (first === 71 && currentObject) objectActivity.set(currentObject, (objectActivity.get(currentObject) || 0) + 1);
+    }
     if (![59, 69, 77, 84].includes(first)) continue;
     const head = decoder.decode(bytes.subarray(0, 96));
-    if (first === 59 && !thumbnail && !interested.test(head)) continue;
-    if (first === 69 && !/^EXCLUDE_OBJECT_(DEFINE|START) /.test(head)) continue;
+    if (first === 59 && !thumbnail && !inConfigBlock && !interested.test(head)) continue;
+    if (first === 69 && !/^EXCLUDE_OBJECT_(?:DEFINE|START|END)\b/.test(head)) continue;
     if (first === 77 && !/^MMU_CHANGE_TOOL(?:_STANDALONE)?\s/.test(head)) continue;
     if (first === 84 && !/^T\d+(?:\s|;|$)/.test(head)) continue;
     const full = decoder.decode(bytes);
@@ -202,6 +380,8 @@ async function inspect(file, active = () => true, update = () => {}) {
     const record = {start:line.start + prefix, end:line.end, text, eol, row};
     if (text === '; HEADER_BLOCK_START' && (line.start === 0 || aceMarker?.end === line.start)) { headerStart = record; newline = eol || newline; }
     if (text === '; HEADER_BLOCK_END' && headerStart && !headerEnd) headerEnd = record;
+    if (text === '; CONFIG_BLOCK_START') { inConfigBlock = true; continue; }
+    if (text === '; CONFIG_BLOCK_END') { inConfigBlock = false; continue; }
     if (text === '; THUMBNAIL_BLOCK_START') firstThumbBlock ??= record;
     if (text === '; THUMBNAIL_BLOCK_END') lastThumbBlock = record;
     const thumbStart = /^; thumbnail begin (\d+x\d+) (\d+)( top)?$/.exec(text);
@@ -223,10 +403,23 @@ async function inspect(file, active = () => true, update = () => {}) {
       }
       thumbnail = null;
     }
+    if (/^;[ \t]*printing object /i.test(text)) {
+      currentObject = text.replace(/^;[ \t]*printing object /i, '').trim();
+      continue;
+    }
+    if (/^;[ \t]*stop printing object\b/i.test(text)) {
+      currentObject = '';
+      continue;
+    }
+    if (/^EXCLUDE_OBJECT_END\b/.test(text)) {
+      currentObject = '';
+      continue;
+    }
     const object = /^EXCLUDE_OBJECT_(DEFINE|START) NAME=("[^"]+"|[^\s;]+)/.exec(text);
     if (object) {
       const name = object[2].replace(/^"|"$/g, '');
       (object[1] === 'DEFINE' ? objects : starts).add(name);
+      if (object[1] === 'START') currentObject = name;
       const polygon = object[1] === 'DEFINE' && /\bPOLYGON=(\[.*\])(?:\s*;.*)?$/.exec(text);
       if (polygon) {
         try {
@@ -236,8 +429,14 @@ async function inspect(file, active = () => true, update = () => {}) {
         } catch { /* Optional outlines can be supplied as an image. */ }
       }
     }
-    const tool = /^(?:T|MMU_CHANGE_TOOL(?:_STANDALONE)?\s+[^;]*?\bTOOL=)(\d+)(?:\s|;|$)/.exec(text);
-    if (tool && Number.isSafeInteger(Number(tool[1]))) tools.add(Number(tool[1]));
+    if (!inConfigBlock && (first === 77 || first === 84)) {
+      const tool = /^(?:(T)|(MMU_CHANGE_TOOL(?:_STANDALONE)?)\s+[^;]*?\bTOOL=)(\d+)(?:\s|;|$)/.exec(text);
+      if (tool && Number.isSafeInteger(Number(tool[3]))) {
+        const index = Number(tool[3]);
+        if (index < 255) tools.add(index);
+        toolRecords.push({...record, tool:index, kind:tool[1] ? 'T' : 'MMU'});
+      }
+    }
     if (text === '; processed by MmuAcePatcher') aceMarker = record;
     const field = /^;[ \t]*([^:=]+?)[ \t]*([:=])[ \t]*(.*)$/.exec(text);
     const key = field && field[1].trim();
@@ -249,8 +448,11 @@ async function inspect(file, active = () => true, update = () => {}) {
       if (entry.examples.length < 10) entry.examples.push({line:row, text});
       continue;
     }
+    if (inConfigBlock && key && field[2] === '=') {
+      configRecords.push({...record, key, value:field[3]});
+    }
     const id = /^; generated by /.test(text) ? 'slicer' : key ? key + field[2] : '';
-    if (id) {
+    if (id && (!inConfigBlock || interested.test(head))) {
       if (!fields.has(id)) fields.set(id, []);
       fields.get(id).push({...record, value:field ? field[3] : text});
     }
@@ -260,8 +462,13 @@ async function inspect(file, active = () => true, update = () => {}) {
   if (models.some(record => !/^(?:Anycubic )?Kobra 3 Max$/i.test(record.value.trim()))) {
     throw Error('Die Datei nennt ein anderes Druckermodell.');
   }
-  return {file, fields, edits, removed, objects, starts, tools:[...tools].sort((a,b) => a-b),
-    thumbnails, outlines, headerStart, headerEnd, firstThumbBlock, lastThumbBlock, aceMarker, newline, bom};
+  const largestObject = pickLargestObject(objectActivity, outlines);
+  const resolvedName = renameUntitledPlateName(file.name, largestObject);
+  const resolvedFile = resolvedName !== file.name
+    ? new File([file], resolvedName, {type: file.type, lastModified: file.lastModified})
+    : file;
+  return {file: resolvedFile, largestObject, fields, edits, removed, objects, starts, tools:[...tools].sort((a,b) => a-b),
+    toolRecords, configRecords, thumbnails, outlines, headerStart, headerEnd, firstThumbBlock, lastThumbBlock, aceMarker, newline, bom};
 }
 
 function declaredFilaments(data) {
@@ -289,7 +496,7 @@ function usedFilaments(data) {
 }
 
 function filamentProfile(data, key, tool) {
-  const values = data.fields.get(key)?.[0]?.value.split(/;(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(value => value.trim());
+  const values = data.fields.get(key)?.[0]?.value.split(PROFILE_SPLIT).map(value => value.trim());
   if (!values?.length) return '';
   if (values.length === 1 && key === 'filament_type=') return values[0];
   const declared = declaredFilaments(data);
@@ -297,14 +504,60 @@ function filamentProfile(data, key, tool) {
   return values[compact ? declared.indexOf(tool) : tool] || '';
 }
 
+function filamentSlotCount(data, declared) {
+  let count = 0;
+  const consider = length => {
+    if (length > count && !(declared.length === length && declared.some(slot => slot >= length))) count = length;
+  };
+  for (const unit of ['mm', 'cm3', 'g']) {
+    const rec = data.fields.get(`filament used [${unit}]=`);
+    if (rec?.length === 1) consider(rec[0].value.split(',').length);
+  }
+  for (const key of ['filament_colour=', 'extruder_colour=', 'filament_type=', 'filament_settings_id=']) {
+    const rec = data.fields.get(key);
+    if (rec?.length === 1) consider(rec[0].value.split(PROFILE_SPLIT).length);
+  }
+  for (const key of ['filament_density:', 'filament_diameter:']) {
+    const rec = data.fields.get(key);
+    if (rec?.length) consider(rec[0].value.split(',').length);
+  }
+  return count;
+}
+
+function filamentPlan(data, options = {}) {
+  const used = usedFilaments(data);
+  const declared = declaredFilaments(data);
+  const slotCount = filamentSlotCount(data, declared);
+  const compactEnabled = options.compactFilaments !== false;
+  const sequential = used.length > 0 && used.every((tool, i) => tool === i);
+  const usedSet = new Set(used);
+  const collision = (data.toolRecords || []).some(rec => !usedSet.has(rec.tool) && rec.tool < used.length);
+  const remapping = compactEnabled && used.length > 0 && !sequential && !collision;
+  const toolMap = new Map(used.map((oldTool, index) => [oldTool, remapping ? index : oldTool]));
+  const finalTools = used.map(oldTool => toolMap.get(oldTool));
+  const canCompact = compactEnabled && used.length > 0 && (sequential || remapping);
+  return {used, declared, slotCount, sequential, collision, remapping, toolMap, finalTools, canCompact};
+}
+
+function projectValues(values, used, declared) {
+  const compact = declared.length === values.length && declared.some(slot => slot >= values.length);
+  const indices = used.map(tool => compact ? declared.indexOf(tool) : tool);
+  if (indices.some(idx => idx < 0 || idx >= values.length)) return null;
+  return indices.map(idx => values[idx]);
+}
+
 function assemble(data, options = {}) {
   const {file, fields, headerEnd, newline} = data;
   const edits = [...data.edits], fixes = [], insertions = new Map(), missingHeader = [];
+  const editedStarts = new Set(edits.map(edit => edit.start));
   const records = key => fields.get(key) || [];
   const unique = key => records(key).length === 1 ? records(key)[0] : undefined;
   const withinHeader = key => records(key).filter(r => headerEnd && r.start < headerEnd.start);
   const write = (record, text) => {
-    if (text !== record.text) edits.push({...record, value:text + record.eol});
+    if (text === record.text || editedStarts.has(record.start)) return false;
+    editedStarts.add(record.start);
+    edits.push({...record, value:text + record.eol});
+    return true;
   };
   const insert = (offset, text) => insertions.set(offset, (insertions.get(offset) || '') + text);
   const putHeader = (key, value) => {
@@ -312,51 +565,175 @@ function assemble(data, options = {}) {
     const text = `; ${key}: ${value}`;
     if (first) write(first, text);
     else missingHeader.push(text);
-    for (const duplicate of duplicates) edits.push({...duplicate, value:''});
+    for (const duplicate of duplicates) {
+      if (!editedStarts.has(duplicate.start)) {
+        editedStarts.add(duplicate.start);
+        edits.push({...duplicate, value:''});
+      }
+    }
     return !first || first.text !== text || duplicates.length > 0;
   };
-  const used = usedFilaments(data);
-  const sequential = used.length && used.every((tool, i) => tool === i);
-  const preferredOrder = declaredFilaments(data).filter(tool => used.includes(tool));
+  function addImage(image, size, top = false) {
+    if (!image) return;
+    const existing = data.thumbnails.find(item => item.size === size && item.top === top);
+    if (existing) {
+      if (top && options.archive && existing.data.join('') !== image.base64) {
+        edits.push({start:existing.start, end:existing.end, value:[
+          `; thumbnail begin ${size} ${image.base64.length} top`,
+          ...image.base64.match(/.{1,78}/g).map(line => '; ' + line), '; thumbnail end', ''
+        ].join(newline)});
+        fixes.push('Vorhandene Draufsicht durch das Orca-Original ersetzt.');
+      }
+      return;
+    }
+    const anchor = (top ? data.lastThumbBlock : data.firstThumbBlock)?.[top ? 'end' : 'start'] ?? headerEnd?.end;
+    if (anchor === undefined) throw Error('Kein Header- oder Thumbnail-Block für die Vorschau gefunden.');
+    const base64 = image.base64;
+    const lines = base64.match(/.{1,78}/g).map(line => '; ' + line);
+    insert(anchor, [ '', '; THUMBNAIL_BLOCK_START', `; thumbnail begin ${size} ${base64.length}${top ? ' top' : ''}`,
+      ...lines, '; thumbnail end', '; THUMBNAIL_BLOCK_END', '' ].join(newline));
+    fixes.push(`PNG-Vorschau ${size}${top ? ' top' : ''} eingebettet.`);
+  }
+
+  const fplan = filamentPlan(data, options);
+  const {used, declared, slotCount, remapping, toolMap, finalTools, canCompact} = fplan;
+  const preferredOrder = declared.filter(tool => used.includes(tool));
   const order = [...preferredOrder, ...used.filter(tool => !preferredOrder.includes(tool))];
   let profileChanged = false;
-  if (headerEnd && used.length) profileChanged = putHeader('filament', order.map(tool => tool + 1).join(','));
-  if (sequential) {
-    const numeric = /^\d+(?:\.\d+)?$/;
+  if (remapping) {
+    for (const rec of data.toolRecords || []) {
+      if (!toolMap.has(rec.tool)) continue;
+      const next = toolMap.get(rec.tool);
+      if (next === rec.tool) continue;
+      const updated = rec.kind === 'T'
+        ? rec.text.replace(/^T\d+/, 'T' + next)
+        : rec.text.replace(/(\bTOOL=)\d+/, '$1' + next);
+      if (write(rec, updated)) profileChanged = true;
+    }
+  }
+  if (headerEnd && used.length) {
+    profileChanged = putHeader('filament', order.map(tool => toolMap.get(tool) + 1).join(',')) || profileChanged;
+  }
+  if (canCompact) {
+    const numeric = /^-?\d+(?:\.\d+)?$/;
+    const positive = /^\d+(?:\.\d+)?$/;
     for (const key of ['filament_density', 'filament_diameter']) {
       const [record] = withinHeader(key + ':');
       const values = record?.value.split(',').map(value => value.trim());
-      if (values?.length >= used.length && values.every(value => numeric.test(value)) && values.length !== used.length) {
-        write(record, `; ${key}: ${values.slice(0, used.length).join(',')}`);
-        profileChanged = true;
+      if (values?.length >= used.length && values.every(value => positive.test(value))) {
+        const projected = projectValues(values, used, declared);
+        if (projected && projected.join(',') !== values.join(',')) {
+          if (write(record, `; ${key}: ${projected.join(',')}`)) profileChanged = true;
+        }
       }
     }
-    for (const key of ['filament_type', 'filament_colour', 'filament_ids', 'filament_settings_id']) {
-      const record = unique(key + '=');
-      if (!record) continue;
-      const values = record.value.split(/;(?=(?:[^"]*"[^"]*")*[^"]*$)/).map(value => value.trim());
-      const projected = values.length >= used.length ? values.slice(0, used.length)
-        : key === 'filament_type' && values.length === 1 ? used.map(() => values[0]) : null;
-      if (projected?.every(Boolean) && projected.join(';') !== values.join(';')) {
-        write(record, `; ${key} = ${projected.join(';')}`);
-        profileChanged = true;
-      }
-    }
+    const usedSet = new Set(used);
     for (const unit of ['mm', 'cm3', 'g']) {
       const key = `filament used [${unit}]`;
       const record = unique(key + '=');
       const values = record?.value.split(',').map(value => value.trim());
-      if (values?.length > used.length && values.every(value => numeric.test(value)) &&
-          values.slice(used.length).every(value => Number(value) === 0)) {
-        write(record, `; ${key} = ${values.slice(0, used.length).join(', ')}`);
-        profileChanged = true;
+      if (!values?.length || !values.every(value => positive.test(value))) continue;
+      const compact = declared.length === values.length && declared.some(slot => slot >= values.length);
+      const othersZero = compact || values.every((value, idx) => usedSet.has(idx) || Number(value) === 0);
+      if (!othersZero) continue;
+      const projected = projectValues(values, used, declared);
+      if (projected && projected.join(', ') !== values.join(', ')) {
+        if (write(record, `; ${key} = ${projected.join(', ')}`)) profileChanged = true;
       }
     }
+    const costRecord = unique('filament cost=');
+    if (costRecord) {
+      const values = costRecord.value.split(',').map(value => value.trim());
+      if (values.length > used.length && values.every(value => positive.test(value))) {
+        const projected = projectValues(values, used, declared);
+        if (projected && projected.join(', ') !== values.join(', ')) {
+          if (write(costRecord, `; filament cost = ${projected.join(', ')}`)) profileChanged = true;
+        }
+      }
+    }
+    const compactSemiRecord = (record, key) => {
+      const values = record.value.split(PROFILE_SPLIT).map(value => value.trim());
+      let projected = null;
+      if (values.length >= used.length) projected = projectValues(values, used, declared);
+      else if (key === 'filament_type' && values.length === 1 && values[0]) projected = used.map(() => values[0]);
+      if (!projected) return;
+      if (COLOR_FILAMENT_KEYS.has(key)) projected = projected.map(v => v || '#FFFFFF');
+      if (projected.join(';') !== values.join(';')) {
+        if (write(record, `; ${key} = ${projected.join(';')}`)) profileChanged = true;
+      }
+    };
+    const compactSpecialConfig = (record, key) => {
+      if (SEMI_FILAMENT_KEYS.has(key)) {
+        compactSemiRecord(record, key);
+        return true;
+      }
+      if (key === 'filament_self_index') {
+        const values = record.value.split(',').map(v => v.trim());
+        if (values.length >= used.length && values.every(v => /^\d+$/.test(v))) {
+          const next = used.map((_, idx) => String(idx + 1)).join(',');
+          if (next !== values.join(',') && write(record, `; ${key} = ${next}`)) profileChanged = true;
+        }
+        return true;
+      }
+      if (key === 'flush_volumes_vector' && slotCount > 0) {
+        const values = record.value.split(',').map(v => v.trim());
+        if (values.length === 2 * slotCount && values.every(v => numeric.test(v))) {
+          const projected = used.flatMap(t => [values[2 * t], values[2 * t + 1]]);
+          if (projected.join(',') !== values.join(',') && write(record, `; ${key} = ${projected.join(',')}`)) profileChanged = true;
+        }
+        return true;
+      }
+      if (key === 'flush_volumes_matrix' && slotCount > 0) {
+        const values = record.value.split(',').map(v => v.trim());
+        if (values.length === slotCount * slotCount && values.every(v => numeric.test(v))) {
+          const projected = used.flatMap(r => used.map(c => values[r * slotCount + c]));
+          if (projected.join(',') !== values.join(',') && write(record, `; ${key} = ${projected.join(',')}`)) profileChanged = true;
+        }
+        return true;
+      }
+      return false;
+    };
+    if (data.configRecords?.length) {
+      for (const record of data.configRecords) {
+        const key = record.key;
+        if (compactSpecialConfig(record, key)) continue;
+        if (slotCount <= used.length || NON_FILAMENT_CONFIG_KEYS.has(key) || /_?gcode$/i.test(key)) continue;
+        const commaValues = record.value.split(COMMA_SPLIT).map(v => v.trim());
+        if (commaValues.length === slotCount && commaValues.every(v => !/^-?\d+(?:\.\d+)?x-?\d+(?:\.\d+)?$/i.test(v))) {
+          const projected = projectValues(commaValues, used, declared);
+          if (projected && projected.join(',') !== commaValues.join(',')) {
+            if (write(record, `; ${key} = ${projected.join(',')}`)) profileChanged = true;
+          }
+          continue;
+        }
+        if (key.startsWith('filament_')) {
+          const semiValues = record.value.split(PROFILE_SPLIT).map(v => v.trim());
+          if (semiValues.length === slotCount) {
+            const projected = projectValues(semiValues, used, declared);
+            if (projected && projected.join(';') !== semiValues.join(';')) {
+              if (write(record, `; ${key} = ${projected.join(';')}`)) profileChanged = true;
+            }
+          }
+        }
+      }
+    }
+    for (const key of ['filament_type', 'filament_colour', 'extruder_colour', 'filament_multi_colour',
+        'filament_ids', 'filament_settings_id', 'filament_vendor', 'filament_self_index',
+        'flush_volumes_vector', 'flush_volumes_matrix']) {
+      const record = unique(key + '=');
+      if (record && !editedStarts.has(record.start)) compactSpecialConfig(record, key);
+    }
   }
-  if (profileChanged) fixes.push(`Filamentangaben für ${used.map(tool => 'T' + tool).join(', ')} abgeglichen.`);
+  if (remapping && profileChanged) {
+    const pairs = used.map((oldTool, index) => `T${oldTool}→T${index}`).join(', ');
+    fixes.push(`Filamentslots auf ${finalTools.map(tool => 'T' + tool).join(', ')} kompaktiert (${pairs}).`);
+  } else if (profileChanged) {
+    fixes.push(`Filamentangaben für ${finalTools.map(tool => 'T' + tool).join(', ')} abgeglichen.`);
+  }
   if (headerEnd && missingHeader.length) {
     insert(headerEnd.start, missingHeader.splice(0).join(newline) + newline);
   }
+  addImage(options.preview, '230x110');
   if (options.stockOnly) return finish(new Map());
 
   const slicer = unique('slicer');
@@ -384,40 +761,23 @@ function assemble(data, options = {}) {
   }
   if (missingHeader.length) insert(headerEnd.start, missingHeader.join(newline) + newline);
 
-  function addImage(image, size, top = false) {
-    if (!image) return;
-    const existing = data.thumbnails.find(item => item.size === size && item.top === top);
-    if (existing) {
-      if (top && options.archive && existing.data.join('') !== image.base64) {
-        edits.push({start:existing.start, end:existing.end, value:[
-          `; thumbnail begin ${size} ${image.base64.length} top`,
-          ...image.base64.match(/.{1,78}/g).map(line => '; ' + line), '; thumbnail end', ''
-        ].join(newline)});
-        fixes.push('Vorhandene Draufsicht durch das Orca-Original ersetzt.');
-      }
-      return;
-    }
-    const anchor = (top ? data.lastThumbBlock : data.firstThumbBlock)?.[top ? 'end' : 'start'] ?? headerEnd?.end;
-    if (anchor === undefined) throw Error('Kein Header- oder Thumbnail-Block für die Vorschau gefunden.');
-    const base64 = image.base64;
-    const lines = base64.match(/.{1,78}/g).map(line => '; ' + line);
-    insert(anchor, [ '', '; THUMBNAIL_BLOCK_START', `; thumbnail begin ${size} ${base64.length}${top ? ' top' : ''}`,
-      ...lines, '; thumbnail end', '; THUMBNAIL_BLOCK_END', '' ].join(newline));
-    fixes.push(`PNG-Vorschau ${size}${top ? ' top' : ''} eingebettet.`);
-  }
-  addImage(options.preview, '230x110');
   addImage(options.top, '512x512', true);
 
   const sidecars = new Map();
-  if (used.length) {
-    const reference = `; referenced_tools = ${used.join(',')}`;
+  if (finalTools.length) {
+    const reference = `; referenced_tools = ${finalTools.join(',')}`;
     const refs = records('referenced_tools=');
     const first = refs.find(record => record.end === file.size && record.text === reference);
     const duplicates = refs.filter(record => record !== first);
     if (!first) insert(file.size, newline + reference + newline);
-    for (const record of duplicates) edits.push({...record, value:''});
+    for (const record of duplicates) {
+      if (!editedStarts.has(record.start)) {
+        editedStarts.add(record.start);
+        edits.push({...record, value:''});
+      }
+    }
     if (!first || first.text !== reference || duplicates.length) {
-      fixes.push(`Verwendete Werkzeuge eingetragen: ${used.map(tool => 'T' + tool).join(', ')}.`);
+      fixes.push(`Verwendete Werkzeuge eingetragen: ${finalTools.map(tool => 'T' + tool).join(', ')}.`);
     }
   }
   if (options.mapping) {
@@ -453,11 +813,12 @@ function assemble(data, options = {}) {
   }
 }
 
-function aceMapping(data, input) {
-  const tools = usedFilaments(data);
+function aceMapping(data, input, options = {}) {
+  const {used, toolMap, finalTools} = filamentPlan(data, options);
+  const reverse = new Map(used.map(oldTool => [toolMap.get(oldTool), oldTool]));
   const requested = JSON.parse(input);
   const list = Array.isArray(requested) ? requested : requested?.ams_box_mapping;
-  if (!Array.isArray(list) || !tools.length || list.length !== tools.length ||
+  if (!Array.isArray(list) || !finalTools.length || list.length !== finalTools.length ||
       new Set(list.map(item => item?.paint_index)).size !== list.length ||
       new Set(list.map(item => item?.ams_index)).size !== list.length) {
     throw Error('Jedes tatsächlich verwendete Werkzeug braucht genau einen eigenen ACE-Spulenplatz.');
@@ -469,7 +830,7 @@ function aceMapping(data, input) {
       return value.replace(/^#/, '').match(/../g).map(channel => parseInt(channel, 16));
     }
   };
-  return tools.map(tool => {
+  return finalTools.map(tool => {
     const item = list.find(entry => entry?.paint_index === tool);
     const paint = colour(item?.paint_color), spool = colour(item?.ams_color);
     if (!item || !Number.isSafeInteger(item.ams_index) || item.ams_index < 0 ||
@@ -477,7 +838,7 @@ function aceMapping(data, input) {
         !paint || !spool) {
       throw Error(`ACE-Zuordnung für T${tool} unvollständig oder ungültig.`);
     }
-    const expected = filamentProfile(data, 'filament_type=', tool);
+    const expected = filamentProfile(data, 'filament_type=', reverse.get(tool));
     if (expected && expected.toUpperCase() !== item.material_type.trim().toUpperCase()) {
       throw Error(`Material der ACE-Zuordnung passt für T${tool} nicht zur Datei.`);
     }
@@ -557,9 +918,10 @@ function outlinePreview(data) {
   return new Promise(resolve => canvas.toBlob(resolve,'image/png'));
 }
 
-function suggestedMapping(data) {
-  return usedFilaments(data).map(tool => ({
-    paint_index:tool, ams_index:null, material_type:filamentProfile(data, 'filament_type=', tool),
+function suggestedMapping(data, options = {}) {
+  const {used, toolMap} = filamentPlan(data, options);
+  return used.map(tool => ({
+    paint_index:toolMap.get(tool), ams_index:null, material_type:filamentProfile(data, 'filament_type=', tool),
     paint_color:filamentProfile(data, 'filament_colour=', tool), ams_color:''
   }));
 }
@@ -808,49 +1170,306 @@ async function pngPayload(blob) {
   const draft = get('draftMapping');
   const rinkhalsChanges = get('rinkhalsChanges'), archiveFile = get('orcaArchive'), archiveStatus = get('archiveStatus');
   const embedded = typeof window.orca?.postMessage === 'function';
-  const maxUpload = 4 * 1024 ** 3 - 1;
+  const maxUpload = 32 * 1024 ** 3;
   const host = get('printerHost'), uploadConfirm = get('uploadConfirm');
-  const detectionStatus = get('printerDetection'), detectButton = get('detectPrinter');
+  const detectionStatus = get('printerDetection'), detectButton = get('detectPrinter'), scanButton = get('scanPrinters');
+  const printerResults = get('printerResults'), printerList = get('printerList');
   const firmware = get('firmwareMode');
   const uploadProgress = get('uploadProgress');
-  const cameraPanel = get('cameraPanel'), cameraImage = get('cameraStream'), cameraStatus = get('cameraStatus');
-  let savedHost = '', manualHost = false, lookup, networkMode = 'unknown', availability = 'unknown', probeTicket = 0;
-  let cameraUrl;
+  const cameraPanel = get('cameraPanel'), cameraStage = get('cameraStage'), cameraImage = get('cameraStream'), cameraBuffer = get('cameraBuffer'), cameraPlaceholder = get('cameraPlaceholder'), cameraPlaceholderBadge = get('cameraPlaceholderBadge'), cameraStatus = get('cameraStatus'), cameraActions = get('cameraActions'), reloadCamera = get('reloadCamera');
+  const telemetryCard = get('printerTelemetry'), telemetryState = get('telemetryState'), telemetryStateText = get('telemetryStateText'), telemetryMeta = get('telemetryMeta');
+  const telemetryMetrics = get('telemetryMetrics'), telemetryJob = get('telemetryJob'), telemetryJobName = get('telemetryJobName'), telemetryJobPct = get('telemetryJobPct');
+  const telemetryJobSub = get('telemetryJobSub'), livePrintProgress = get('livePrintProgress'), telemetryJobStats = get('telemetryJobStats');
+  const telemetryAce = get('telemetryAce'), telemetryAceActive = get('telemetryAceActive'), telemetryAceSlots = get('telemetryAceSlots');
+  let savedHost = '', manualHost = false, manualFirmware = false, lookup, scanningPrinters = false, networkMode = 'unknown', availability = 'unknown', probeTicket = 0;
+  let cameraUrl = null, cameraSnapshot = null, cameraHost = null, cameraActiveKey = null;
+  let cameraTicket = 0, cameraConnected = false, cameraOffline = false, cameraRetries = 0, cameraRetryTimer = null, cameraConnectTimer = null, cameraFrameSeq = 0, cameraFront = cameraImage;
 
-  function showCamera() {
-    const source = cameraPanel.open && !cameraPanel.hidden && !document.hidden ? cameraUrl : null;
-    if (source && cameraImage.getAttribute('src') !== source) {
-      cameraImage.src = source;
-      cameraImage.hidden = true;
-      setMessage(cameraStatus, 'Kamera wird verbunden …');
-    } else if (!source) {
-      cameraImage.removeAttribute('src');
-      cameraImage.hidden = true;
-      setMessage(cameraStatus, cameraPanel.hidden || !cameraPanel.open || document.hidden ? '' : 'Kein Kamerastream verfügbar.');
-    }
+  function setBusy(element, busy) {
+    if (!element) return;
+    if (busy) element.setAttribute('data-busy', 'true');
+    else element.removeAttribute('data-busy');
   }
-  cameraPanel.ontoggle = showCamera;
-  cameraImage.onload = () => { cameraImage.hidden = false; setMessage(cameraStatus, ''); };
-  cameraImage.onerror = () => { cameraImage.removeAttribute('src'); cameraImage.hidden = true; setMessage(cameraStatus, 'Kein Kamerastream verfügbar.'); };
+  function cameraFreshUrl(base) {
+    try {
+      const url = new URL(base);
+      url.searchParams.set('_t', `${Date.now()}_${++cameraFrameSeq}`);
+      return url.href;
+    } catch { return base; }
+  }
+  function resetCameraElement(img) {
+    if (!img) return;
+    img.onload = null;
+    img.onerror = null;
+    img.removeAttribute('src');
+    img.hidden = true;
+    img.className = '';
+  }
+  function stopCamera(message = '', showPlaceholder = false, badge = 'Kein Livebild') {
+    ++cameraTicket;
+    clearTimeout(cameraRetryTimer);
+    clearTimeout(cameraConnectTimer);
+    cameraRetryTimer = null;
+    cameraConnectTimer = null;
+    cameraActiveKey = null;
+    cameraConnected = false;
+    cameraOffline = false;
+    cameraRetries = 0;
+    resetCameraElement(cameraImage);
+    resetCameraElement(cameraBuffer);
+    if (cameraStage) cameraStage.hidden = true;
+    if (cameraPlaceholder) cameraPlaceholder.hidden = !showPlaceholder;
+    if (showPlaceholder && cameraPlaceholderBadge) setMessage(cameraPlaceholderBadge, badge);
+    if (cameraActions) cameraActions.hidden = true;
+    setBusy(cameraStatus, false);
+    setMessage(cameraStatus, message);
+  }
+  function markCameraOffline(ticket, retryFn) {
+    if (ticket !== cameraTicket) return;
+    cameraOffline = true;
+    cameraConnected = false;
+    clearTimeout(cameraConnectTimer);
+    cameraConnectTimer = null;
+    resetCameraElement(cameraImage);
+    resetCameraElement(cameraBuffer);
+    if (cameraStage) cameraStage.hidden = true;
+    if (cameraPlaceholder) cameraPlaceholder.hidden = false;
+    if (cameraPlaceholderBadge) setMessage(cameraPlaceholderBadge, 'Kamera offline');
+    if (cameraActions) cameraActions.hidden = false;
+    setBusy(cameraStatus, false);
+    setMessage(cameraStatus, '');
+    clearTimeout(cameraRetryTimer);
+    cameraRetryTimer = setTimeout(() => {
+      if (ticket === cameraTicket && cameraPanel.open && !cameraPanel.hidden && !document.hidden && !sending) {
+        retryFn();
+      }
+    }, 15000);
+  }
+  function startStreamMode(streamBase, silent = false) {
+    const ticket = ++cameraTicket;
+    cameraActiveKey = `stream:${streamBase}`;
+    clearTimeout(cameraRetryTimer);
+    clearTimeout(cameraConnectTimer);
+    cameraRetryTimer = null;
+    cameraConnectTimer = null;
+    resetCameraElement(cameraBuffer);
+    cameraFront = cameraImage;
+    cameraImage.className = 'front';
+    if (!silent) {
+      cameraConnected = false;
+      cameraOffline = false;
+      cameraRetries = 0;
+      cameraImage.hidden = true;
+      if (cameraStage) cameraStage.hidden = true;
+      if (cameraPlaceholder) cameraPlaceholder.hidden = true;
+      if (cameraActions) cameraActions.hidden = true;
+      setBusy(cameraStatus, true);
+      setMessage(cameraStatus, 'Kamera wird verbunden …');
+    } else {
+      cameraImage.hidden = true;
+    }
+    let failed = false;
+    const onFail = (timedOut = false) => {
+      if (failed || ticket !== cameraTicket) return;
+      failed = true;
+      clearTimeout(cameraConnectTimer);
+      cameraConnectTimer = null;
+      if (!cameraPanel.open || cameraPanel.hidden || document.hidden || sending || (!cameraUrl && !cameraSnapshot)) {
+        stopCamera('');
+        return;
+      }
+      if (silent || !cameraConnected || ++cameraRetries >= 2) {
+        markCameraOffline(ticket, () => {
+          if (cameraSnapshot) startSnapshotLoop(cameraSnapshot, cameraUrl, true);
+          else if (cameraUrl) startStreamMode(cameraUrl, true);
+        });
+        return;
+      }
+      if (timedOut) cameraImage.removeAttribute('src');
+      setBusy(cameraStatus, true);
+      setMessage(cameraStatus, 'Kamera wird neu verbunden …');
+      clearTimeout(cameraRetryTimer);
+      cameraRetryTimer = setTimeout(() => {
+        if (ticket === cameraTicket && cameraPanel.open && !cameraPanel.hidden && !document.hidden && !sending && cameraUrl) {
+          startStreamMode(streamBase, false);
+        }
+      }, 2000);
+    };
+    cameraConnectTimer = setTimeout(() => {
+      if (!cameraConnected) onFail(true);
+    }, 6000);
+    cameraImage.onload = () => {
+      if (ticket !== cameraTicket) return;
+      failed = false;
+      clearTimeout(cameraConnectTimer);
+      clearTimeout(cameraRetryTimer);
+      cameraConnectTimer = null;
+      cameraRetryTimer = null;
+      cameraConnected = true;
+      cameraOffline = false;
+      cameraRetries = 0;
+      cameraImage.hidden = false;
+      if (cameraStage) cameraStage.hidden = false;
+      if (cameraPlaceholder) cameraPlaceholder.hidden = true;
+      if (cameraActions) cameraActions.hidden = true;
+      setBusy(cameraStatus, false);
+      setMessage(cameraStatus, '');
+    };
+    cameraImage.onerror = () => onFail(false);
+    cameraImage.removeAttribute('src');
+    cameraImage.src = silent ? cameraFreshUrl(streamBase) : streamBase;
+  }
+  function startSnapshotLoop(snapshotBase, fallbackStream, silent = false) {
+    const ticket = ++cameraTicket;
+    cameraActiveKey = `snap:${snapshotBase}`;
+    clearTimeout(cameraRetryTimer);
+    clearTimeout(cameraConnectTimer);
+    cameraRetryTimer = null;
+    cameraConnectTimer = null;
+    if (!silent) {
+      cameraConnected = false;
+      cameraOffline = false;
+      cameraRetries = 0;
+      cameraFront = cameraImage;
+      resetCameraElement(cameraImage);
+      resetCameraElement(cameraBuffer);
+      if (cameraStage) cameraStage.hidden = true;
+      if (cameraPlaceholder) cameraPlaceholder.hidden = true;
+      if (cameraActions) cameraActions.hidden = true;
+      setBusy(cameraStatus, true);
+      setMessage(cameraStatus, 'Kamera wird verbunden …');
+    }
+    const loadNext = () => {
+      if (ticket !== cameraTicket || !cameraPanel.open || cameraPanel.hidden || document.hidden || sending) return;
+      const target = !cameraConnected || !cameraBuffer ? cameraImage : (cameraFront === cameraImage ? cameraBuffer : cameraImage);
+      const startedAt = Date.now();
+      let settled = false;
+      const onFail = () => {
+        if (settled || ticket !== cameraTicket) return;
+        settled = true;
+        clearTimeout(cameraConnectTimer);
+        cameraConnectTimer = null;
+        target.onload = null;
+        target.onerror = null;
+        target.removeAttribute('src');
+        if (!cameraConnected || target !== cameraFront) target.hidden = true;
+        if (cameraOffline) {
+          clearTimeout(cameraRetryTimer);
+          cameraRetryTimer = setTimeout(loadNext, 15000);
+          return;
+        }
+        cameraRetries++;
+        if (!cameraConnected && cameraRetries >= 2 && fallbackStream) {
+          startStreamMode(fallbackStream);
+          return;
+        }
+        if ((!cameraConnected && cameraRetries >= 2) || (cameraConnected && cameraRetries >= 4)) {
+          markCameraOffline(ticket, loadNext);
+          return;
+        }
+        if (cameraConnected && cameraRetries >= 2) {
+          setBusy(cameraStatus, true);
+          setMessage(cameraStatus, 'Kamera wird neu verbunden …');
+        }
+        clearTimeout(cameraRetryTimer);
+        cameraRetryTimer = setTimeout(loadNext, cameraConnected ? 1500 : 800);
+      };
+      cameraConnectTimer = setTimeout(onFail, 4500);
+      target.onload = () => {
+        if (settled || ticket !== cameraTicket) return;
+        settled = true;
+        clearTimeout(cameraConnectTimer);
+        cameraConnectTimer = null;
+        target.onload = null;
+        target.onerror = null;
+        const previous = target === cameraImage ? cameraBuffer : cameraImage;
+        target.className = 'front';
+        target.hidden = false;
+        if (cameraConnected && previous && previous !== target) {
+          previous.className = 'back';
+          previous.hidden = false;
+        }
+        cameraFront = target;
+        cameraConnected = true;
+        cameraOffline = false;
+        cameraRetries = 0;
+        if (cameraStage) cameraStage.hidden = false;
+        if (cameraPlaceholder) cameraPlaceholder.hidden = true;
+        if (cameraActions) cameraActions.hidden = true;
+        setBusy(cameraStatus, false);
+        setMessage(cameraStatus, '');
+        const delay = Math.max(350, Math.min(1500, Math.round((Date.now() - startedAt) * 1.5)));
+        clearTimeout(cameraRetryTimer);
+        cameraRetryTimer = setTimeout(loadNext, delay);
+      };
+      target.onerror = onFail;
+      if (cameraConnected) {
+        target.className = 'back';
+        target.hidden = false;
+      }
+      target.src = cameraFreshUrl(snapshotBase);
+    };
+    loadNext();
+  }
+  function showCamera(forceRestart = false) {
+    const visible = cameraPanel.open && !cameraPanel.hidden && !document.hidden && !sending;
+    if (!visible) {
+      stopCamera('', sending && cameraPanel.open && !cameraPanel.hidden, 'Kein Livebild');
+      return;
+    }
+    if (forceRestart) cameraActiveKey = null;
+    if (cameraSnapshot) {
+      if (cameraActiveKey === `snap:${cameraSnapshot}`) return;
+      startSnapshotLoop(cameraSnapshot, cameraUrl);
+      return;
+    }
+    if (cameraUrl) {
+      if (cameraActiveKey === `stream:${cameraUrl}`) return;
+      startStreamMode(cameraUrl);
+      return;
+    }
+    stopCamera('', true, 'Kein Livebild');
+  }
+  cameraPanel.ontoggle = () => showCamera();
+  if (reloadCamera) reloadCamera.onclick = () => showCamera(true);
   let progressLabel = '';
   let progressValue;
+  let uploadPrefix = null;
 
   function updateProgress(widget, percent) {
     widget.hidden = false;
-    if (percent == null) widget.removeAttribute('value');
-    else widget.value = percent;
+    const snake = widget.nextElementSibling;
+    const isSnake = snake?.classList?.contains?.('snake-progress');
+    if (percent == null) {
+      widget.removeAttribute('value');
+      if (isSnake) {
+        snake.setAttribute('data-indeterminate', 'true');
+        snake.removeAttribute('data-complete');
+        snake.style.removeProperty('--pct');
+      }
+    } else {
+      const clamped = Math.max(0, Math.min(100, Number(percent) || 0));
+      widget.value = clamped;
+      if (isSnake) {
+        snake.removeAttribute('data-indeterminate');
+        snake.style.setProperty('--pct', `${clamped}%`);
+        if (clamped >= 100) snake.setAttribute('data-complete', 'true');
+        else snake.removeAttribute('data-complete');
+      }
+    }
   }
   function showUploadProgress(label, percent) {
     if (label === progressLabel && percent === progressValue) return;
     progressLabel = label;
     progressValue = percent;
     updateProgress(uploadProgress, percent);
-    setMessage(uploadStatus, [label, percent == null ? ' …' : ` · ${percent} %`], '');
+    const parts = uploadPrefix ? [...uploadPrefix, label] : [label];
+    parts.push(percent == null ? ' …' : ` · ${percent} %`);
+    setMessage(uploadStatus, parts, '');
   }
 
   function fixMode() {
-    return firmware.value === 'moonraker' || firmware.value === 'auto' && networkMode === 'moonraker'
-      ? 'moonraker' : 'stock';
+    return firmware.value === 'moonraker' ? 'moonraker' : 'stock';
   }
   try { savedHost = localStorage.getItem('kobra-fixer-printer') || ''; } catch {}
   host.value = savedHost;
@@ -904,6 +1523,44 @@ async function pngPayload(blob) {
       if (!scaleChanged) applyScale(value);
     }).catch(() => {});
   }
+  const theme = get('themeMode');
+  const helpPicker = get('helpPicker');
+  const languagePicker = get('languagePicker');
+  if (helpPicker && typeof document.addEventListener === 'function') {
+    helpPicker.addEventListener?.('toggle', () => {
+      if (helpPicker.open && languagePicker?.open) languagePicker.open = false;
+    });
+    languagePicker?.addEventListener?.('toggle', () => {
+      if (languagePicker.open && helpPicker.open) helpPicker.open = false;
+    });
+    document.addEventListener('pointerdown', event => {
+      if (helpPicker.open && !helpPicker.contains?.(event.target)) helpPicker.open = false;
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && helpPicker.open) helpPicker.open = false;
+    });
+  }
+  const themeOptions = ['system', 'light', 'dark'];
+  let themeChanged = false;
+  function applyTheme(value) {
+    if (!themeOptions.includes(value)) return;
+    theme.value = value;
+    document.documentElement.dataset.theme = value;
+    try { localStorage.setItem('kobra-fixer-theme', value); } catch {}
+  }
+  let initialTheme;
+  try { initialTheme = localStorage.getItem('kobra-fixer-theme'); } catch {}
+  applyTheme(themeOptions.includes(initialTheme) ? initialTheme : 'system');
+  theme.onchange = () => {
+    themeChanged = true;
+    applyTheme(theme.value);
+    if (embedded) void orcaRequest('set_theme', {theme:theme.value}, 4000).catch(() => {});
+  };
+  if (embedded) {
+    orcaRequest('get_theme', {}, 4000).then(value => {
+      if (!themeChanged) applyTheme(value);
+    }).catch(() => {});
+  }
 
   async function inflateWithOrca(blob, size) {
     const {base64} = await pngPayload(blob);
@@ -922,7 +1579,7 @@ async function pngPayload(blob) {
         if (count !== offset + slice.size) throw Error('Orca hat den Dateiabschnitt nicht bestätigt.');
         showUploadProgress('Orca übernimmt die Datei', Math.floor(count * 100 / job.blob.size));
       }
-      return await orcaRequest('finish', {token}, 600000, ({stage, percent}) => {
+      return await orcaRequest('finish', {token}, 1800000, ({stage, percent}) => {
         const labels = {detect:'Verbindung und Firmware werden geprüft', check_status:'Druckerstatus wird geprüft', transfer:'Datei wird an den Drucker übertragen',
           response:'Warte auf die Antwort des Druckers', verify:'Datei wird vom Drucker zurückgelesen und geprüft'};
         showUploadProgress(labels[stage] || 'Upload läuft', percent);
@@ -937,6 +1594,732 @@ async function pngPayload(blob) {
   const previewUrls = new Map();
   let capturedTop, confirmation, uploaded, starting = false, pickedPackage, packageTicket = 0, packingPlate = false;
   let inspected, result, plan, ticket = 0, revision = 0, sending = false, packing = false;
+
+  // --- Interactive 3D G-Code Viewer (WebGL 1.0 + Canvas 2D fallback, zero dependencies) ---
+  const BED_SIZE = 420;
+  const VIEWER_AUTO_LIMIT = 45 * 1024 * 1024;
+  const DEFAULT_TOOL_COLORS = ['#38bdf8', '#f43f5e', '#22c55e', '#f59e0b', '#a855f7', '#ec4899', '#14b8a6', '#f8fafc'];
+  const previewTab3d = get('previewTab3d'), previewTabThumbs = get('previewTabThumbs');
+  const gcodeViewer = get('gcodeViewer'), thumbPreviews = get('thumbPreviews');
+  const gcodeCanvas = get('gcodeCanvas'), gcodeViewport = get('gcodeViewport');
+  const gcodeOverlay = get('gcodeOverlay'), gcodeLoadStatus = get('gcodeLoadStatus'), gcodeLoadBtn = get('gcodeLoadBtn');
+  const gcodeHud = get('gcodeHud'), gcodeControls = get('gcodeControls');
+  const gcodeLayer = get('gcodeLayer'), gcodeLayerLabel = get('gcodeLayerLabel'), gcodePlay = get('gcodePlay');
+  const gcodeShowSupports = get('gcodeShowSupports'), gcodeSupportsWrap = get('gcodeSupportsWrap');
+  let previewMode = '3d', viewerTicket = 0, viewerFile = null, viewerColors = DEFAULT_TOOL_COLORS.slice();
+  let viewerModel = null, viewerPlayTimer = null, viewerGl = null, viewerProg = null, viewerBuf = null, viewerSupBuf = null, viewerBedBuf = null, viewerBedVerts = 0;
+  const viewerCam = {yaw: -0.68, pitch: 0.58, dist: 380, tx: BED_SIZE / 2, ty: BED_SIZE / 2, tz: 20};
+
+  function hexToRgb01(hex) {
+    const clean = typeof hex === 'string' ? hex.trim().replace(/^#/, '') : '';
+    if (/^[0-9a-f]{6}$/i.test(clean)) {
+      return [parseInt(clean.slice(0, 2), 16) / 255, parseInt(clean.slice(2, 4), 16) / 255, parseInt(clean.slice(4, 6), 16) / 255];
+    }
+    return [0.22, 0.74, 0.97];
+  }
+  function viewerToolColors(data) {
+    const colors = [];
+    for (let t = 0; t < 8; t++) {
+      const raw = data ? filamentProfile(data, 'filament_colour=', t) : '';
+      colors.push(/^#[0-9a-f]{6}$/i.test(raw) ? raw : DEFAULT_TOOL_COLORS[t % DEFAULT_TOOL_COLORS.length]);
+    }
+    return colors;
+  }
+  function stopViewerPlay() {
+    if (viewerPlayTimer) {
+      clearInterval(viewerPlayTimer);
+      viewerPlayTimer = null;
+    }
+    if (gcodePlay) gcodePlay.textContent = '▶';
+  }
+  function setPreviewTab(next) {
+    previewMode = next === 'thumbs' ? 'thumbs' : '3d';
+    if (previewTab3d) previewTab3d.setAttribute('aria-selected', String(previewMode === '3d'));
+    if (previewTabThumbs) previewTabThumbs.setAttribute('aria-selected', String(previewMode === 'thumbs'));
+    if (gcodeViewer) gcodeViewer.hidden = previewMode !== '3d';
+    if (thumbPreviews) thumbPreviews.hidden = previewMode !== 'thumbs';
+    if (previewMode === '3d') {
+      resizeViewerCanvas();
+      renderGcodeViewer();
+    } else stopViewerPlay();
+  }
+  if (previewTab3d) previewTab3d.onclick = () => setPreviewTab('3d');
+  if (previewTabThumbs) previewTabThumbs.onclick = () => setPreviewTab('thumbs');
+
+  function frameViewerModel(preset = '3d') {
+    if (viewerModel) {
+      const b = viewerModel.bounds;
+      viewerCam.tx = (b.minX + b.maxX) * 0.5;
+      viewerCam.ty = (b.minY + b.maxY) * 0.5;
+      viewerCam.tz = (b.minZ + b.maxZ) * 0.5;
+      const span = Math.max(b.maxX - b.minX, b.maxY - b.minY, (b.maxZ - b.minZ) * 1.4, 48);
+      viewerCam.dist = Math.max(65, Math.min(920, span * 1.65));
+    } else {
+      viewerCam.tx = BED_SIZE / 2; viewerCam.ty = BED_SIZE / 2; viewerCam.tz = 20; viewerCam.dist = 460;
+    }
+    if (preset === 'top') { viewerCam.yaw = 0; viewerCam.pitch = 1.54; }
+    else if (preset === 'front') { viewerCam.yaw = 0; viewerCam.pitch = 0.08; }
+    else { viewerCam.yaw = -0.68; viewerCam.pitch = 0.56; }
+    renderGcodeViewer();
+  }
+
+  function initViewerGl() {
+    if (viewerGl || typeof gcodeCanvas?.getContext !== 'function') return viewerGl;
+    const gl = gcodeCanvas.getContext('webgl', {antialias: true, alpha: true, preserveDrawingBuffer: true});
+    if (!gl) return null;
+    const vsSrc = `
+      attribute vec3 aPos;
+      attribute vec3 aCol;
+      uniform mat4 uMVP;
+      uniform float uMaxZ;
+      uniform float uBoost;
+      varying vec3 vCol;
+      void main() {
+        gl_Position = uMVP * vec4(aPos, 1.0);
+        float shade = 0.74 + 0.26 * clamp(aPos.z / max(uMaxZ, 1.0), 0.0, 1.0);
+        vCol = min(vec3(1.0), aCol * shade + vec3(uBoost));
+      }`;
+    const fsSrc = `
+      precision mediump float;
+      varying vec3 vCol;
+      void main() { gl_FragColor = vec4(vCol, 1.0); }`;
+    const compile = (type, src) => {
+      const s = gl.createShader(type);
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      return gl.getShaderParameter(s, gl.COMPILE_STATUS) ? s : null;
+    };
+    const vs = compile(gl.VERTEX_SHADER, vsSrc), fs = compile(gl.FRAGMENT_SHADER, fsSrc);
+    if (!vs || !fs) return null;
+    const prog = gl.createProgram();
+    gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
+    if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return null;
+    viewerGl = gl;
+    viewerProg = {
+      prog,
+      aPos: gl.getAttribLocation(prog, 'aPos'),
+      aCol: gl.getAttribLocation(prog, 'aCol'),
+      uMVP: gl.getUniformLocation(prog, 'uMVP'),
+      uMaxZ: gl.getUniformLocation(prog, 'uMaxZ'),
+      uBoost: gl.getUniformLocation(prog, 'uBoost'),
+    };
+    viewerBuf = gl.createBuffer();
+    viewerSupBuf = gl.createBuffer();
+    viewerBedBuf = gl.createBuffer();
+    const bed = [];
+    const pushLine = (x1, y1, z1, x2, y2, z2, r, g, b) => bed.push(x1, y1, z1, r, g, b, x2, y2, z2, r, g, b);
+    for (let i = 0; i <= BED_SIZE; i += 20) {
+      const major = i % 100 === 0 || i === BED_SIZE;
+      const c = major ? 0.34 : 0.21;
+      pushLine(i, 0, 0, i, BED_SIZE, 0, c, c + 0.04, c + 0.09);
+      pushLine(0, i, 0, BED_SIZE, i, 0, c, c + 0.04, c + 0.09);
+    }
+    // Red X axis and Green Y axis edges
+    pushLine(0, 0, 0.15, BED_SIZE, 0, 0.15, 0.92, 0.28, 0.32);
+    pushLine(0, 0, 0.15, 0, BED_SIZE, 0.15, 0.18, 0.80, 0.48);
+    // Front edge subtle center marker
+    pushLine(BED_SIZE / 2 - 14, -8, 0.15, BED_SIZE / 2, -1, 0.15, 0.22, 0.74, 0.97);
+    pushLine(BED_SIZE / 2 + 14, -8, 0.15, BED_SIZE / 2, -1, 0.15, 0.22, 0.74, 0.97);
+    const bedArr = new Float32Array(bed);
+    viewerBedVerts = bedArr.length / 6;
+    gl.bindBuffer(gl.ARRAY_BUFFER, viewerBedBuf);
+    gl.bufferData(gl.ARRAY_BUFFER, bedArr, gl.STATIC_DRAW);
+    gl.enable(gl.DEPTH_TEST);
+    return gl;
+  }
+
+  function buildViewerMVP(aspect) {
+    const {yaw, pitch, dist, tx, ty, tz} = viewerCam;
+    const cp = Math.cos(pitch), sp = Math.sin(pitch), cy = Math.cos(yaw), sy = Math.sin(yaw);
+    const ex = tx + dist * cp * sy, ey = ty - dist * cp * cy, ez = tz + dist * sp;
+    let fx = tx - ex, fy = ty - ey, fz = tz - ez;
+    const fl = Math.hypot(fx, fy, fz) || 1;
+    fx /= fl; fy /= fl; fz /= fl;
+    let sx = fy * 1 - fz * 0, sy2 = fz * 0 - fx * 1, sz = fx * 0 - fy * 0;
+    const sl = Math.hypot(sx, sy2, sz) || 1;
+    sx /= sl; sy2 /= sl; sz /= sl;
+    const ux = sy2 * fz - sz * fy, uy = sz * fx - sx * fz, uz = sx * fy - sy2 * fx;
+    const f = 1 / Math.tan((42 * Math.PI / 180) / 2);
+    const near = 2, far = 2600, nf = 1 / (near - far);
+    const p00 = f / Math.max(aspect, 0.2), p11 = f, p22 = (far + near) * nf, p32 = 2 * far * near * nf;
+    const v = [
+      sx, ux, -fx, 0,
+      sy2, uy, -fy, 0,
+      sz, uz, -fz, 0,
+      -(sx * ex + sy2 * ey + sz * ez), -(ux * ex + uy * ey + uz * ez), (fx * ex + fy * ey + fz * ez), 1
+    ];
+    return new Float32Array([
+      p00 * v[0], p11 * v[1], p22 * v[2], -v[2],
+      p00 * v[4], p11 * v[5], p22 * v[6], -v[6],
+      p00 * v[8], p11 * v[9], p22 * v[10], -v[10],
+      p00 * v[12], p11 * v[13], p22 * v[14] + p32, -v[14]
+    ]);
+  }
+
+  function resizeViewerCanvas() {
+    if (!gcodeCanvas || !gcodeViewport || typeof gcodeCanvas.getBoundingClientRect !== 'function') return;
+    const rect = gcodeViewport.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+    const w = Math.max(1, Math.round(rect.width * dpr)), h = Math.max(1, Math.round(rect.height * dpr));
+    if (gcodeCanvas.width !== w || gcodeCanvas.height !== h) {
+      gcodeCanvas.width = w; gcodeCanvas.height = h;
+    }
+  }
+
+  function renderGcodeViewer() {
+    if (!gcodeCanvas || previewMode !== '3d' || gcodeViewer?.hidden) return;
+    resizeViewerCanvas();
+    const w = gcodeCanvas.width || 1, h = gcodeCanvas.height || 1;
+    const mvp = buildViewerMVP(w / h);
+    const gl = initViewerGl();
+    const activeLayerIdx = viewerModel && gcodeLayer ? Math.max(1, Math.min(viewerModel.layers.length, Number(gcodeLayer.value) || viewerModel.layers.length)) : 0;
+    if (gl && viewerProg) {
+      gl.viewport(0, 0, w, h);
+      const dark = document.documentElement.dataset.theme === 'dark' || (document.documentElement.dataset.theme === 'system' && window.matchMedia?.('(prefers-color-scheme: dark)').matches);
+      if (dark) gl.clearColor(0.055, 0.082, 0.122, 1);
+      else gl.clearColor(0.11, 0.15, 0.21, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.useProgram(viewerProg.prog);
+      gl.uniformMatrix4fv(viewerProg.uMVP, false, mvp);
+      const bindBuf = (buf, maxZ, boost) => {
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.enableVertexAttribArray(viewerProg.aPos);
+        gl.vertexAttribPointer(viewerProg.aPos, 3, gl.FLOAT, false, 24, 0);
+        gl.enableVertexAttribArray(viewerProg.aCol);
+        gl.vertexAttribPointer(viewerProg.aCol, 3, gl.FLOAT, false, 24, 12);
+        gl.uniform1f(viewerProg.uMaxZ, maxZ);
+        gl.uniform1f(viewerProg.uBoost, boost);
+      };
+      bindBuf(viewerBedBuf, 1, 0.15);
+      gl.drawArrays(gl.LINES, 0, viewerBedVerts);
+      if (viewerModel && activeLayerIdx > 0) {
+        const layer = viewerModel.layers[activeLayerIdx - 1];
+        const maxZ = Math.max(viewerModel.bounds.maxZ, 1);
+        bindBuf(viewerBuf, maxZ, 0);
+        if (layer.endVert > 0) gl.drawArrays(gl.LINES, 0, layer.endVert);
+        if (activeLayerIdx < viewerModel.layers.length && layer.endVert > layer.startVert) {
+          gl.uniform1f(viewerProg.uBoost, 0.22);
+          gl.drawArrays(gl.LINES, layer.startVert, layer.endVert - layer.startVert);
+        }
+        const showSup = !gcodeShowSupports || gcodeShowSupports.checked;
+        if (showSup && viewerSupBuf && layer.supEndVert > 0) {
+          bindBuf(viewerSupBuf, maxZ, 0);
+          gl.drawArrays(gl.LINES, 0, layer.supEndVert);
+          if (activeLayerIdx < viewerModel.layers.length && layer.supEndVert > layer.supStartVert) {
+            gl.uniform1f(viewerProg.uBoost, 0.18);
+            gl.drawArrays(gl.LINES, layer.supStartVert, layer.supEndVert - layer.supStartVert);
+          }
+        }
+      }
+      return;
+    }
+    // Canvas 2D isometric fallback if WebGL is unavailable
+    const ctx = typeof gcodeCanvas.getContext === 'function' ? gcodeCanvas.getContext('2d') : null;
+    if (!ctx) return;
+    ctx.fillStyle = '#0e1520';
+    ctx.fillRect(0, 0, w, h);
+    const project = (x, y, z) => {
+      const cw = mvp[3] * x + mvp[7] * y + mvp[11] * z + mvp[15];
+      if (cw <= 0.1) return null;
+      return [
+        ((mvp[0] * x + mvp[4] * y + mvp[8] * z + mvp[12]) / cw * 0.5 + 0.5) * w,
+        (0.5 - (mvp[1] * x + mvp[5] * y + mvp[9] * z + mvp[13]) / cw * 0.5) * h
+      ];
+    };
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(148,163,184,0.22)';
+    for (let i = 0; i <= BED_SIZE; i += 40) {
+      const a = project(i, 0, 0), b = project(i, BED_SIZE, 0);
+      if (a && b) { ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+      const c = project(0, i, 0), d = project(BED_SIZE, i, 0);
+      if (c && d) { ctx.beginPath(); ctx.moveTo(c[0], c[1]); ctx.lineTo(d[0], d[1]); ctx.stroke(); }
+    }
+    if (viewerModel && activeLayerIdx > 0) {
+      const layer = viewerModel.layers[activeLayerIdx - 1];
+      const draw2d = (verts, endV) => {
+        if (!endV) return;
+        const stride = Math.max(1, Math.floor((endV / 2) / 30000)) * 12;
+        ctx.lineWidth = 1.4;
+        for (let i = 0; i < endV * 6; i += stride) {
+          const a = project(verts[i], verts[i + 1], verts[i + 2]);
+          const b = project(verts[i + 6], verts[i + 7], verts[i + 8]);
+          if (!a || !b) continue;
+          ctx.strokeStyle = `rgb(${Math.round(verts[i + 3] * 255)},${Math.round(verts[i + 4] * 255)},${Math.round(verts[i + 5] * 255)})`;
+          ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke();
+        }
+      };
+      draw2d(viewerModel.verts, layer.endVert);
+      if ((!gcodeShowSupports || gcodeShowSupports.checked) && layer.supEndVert > 0) {
+        draw2d(viewerModel.supVerts, layer.supEndVert);
+      }
+    }
+  }
+
+  function updateViewerLayerLabel() {
+    if (!viewerModel || !gcodeLayerLabel || !gcodeLayer) return;
+    const idx = Math.max(1, Math.min(viewerModel.layers.length, Number(gcodeLayer.value) || viewerModel.layers.length));
+    const z = viewerModel.layers[idx - 1]?.z ?? 0;
+    setMessage(gcodeLayerLabel, [`Schicht ${idx} / ${viewerModel.layers.length}`, `Z ${z.toFixed(2)} mm`], ' · ');
+  }
+
+  async function parseGcode3D(file, colors, onProgress, isActive) {
+    const palette = colors.map(hexToRgb01);
+    const supportColor = [0.48, 0.82, 0.34];
+    const maxModelSegments = 550000;
+    const maxSupSegments = 360000;
+    let modelMinStep = file.size > 250e6 ? 0.65 : file.size > 90e6 ? 0.45 : file.size > 35e6 ? 0.28 : file.size > 10e6 ? 0.14 : 0.05;
+    const supMinStep = file.size > 60e6 ? 0.95 : file.size > 20e6 ? 0.55 : 0.18;
+    let modelLayerStride = file.size > 400e6 ? 2 : 1;
+    let modelCompactions = 0;
+    let supLayerStride = file.size > 300e6 ? 4 : file.size > 60e6 ? 2 : 1;
+    let skipSparseInfill = false;
+    let capacity = Math.min(maxModelSegments, Math.max(8192, Math.floor(file.size / 140)));
+    let verts = new Float32Array(capacity * 12);
+    let segCount = 0;
+    let supCapacity = Math.min(maxSupSegments, Math.max(4096, Math.floor(file.size / 300)));
+    let supVerts = new Float32Array(supCapacity * 12);
+    let supSegCount = 0;
+    let absXYZ = true, absE = true, x = 0, y = 0, z = 0, e = 0, tool = 0;
+    let isSupport = false, isOuter = true, isSolidInfill = false, isSparseInfill = false;
+    let lastDrawnX = 0, lastDrawnY = 0, lastDrawnZ = 0, hasLast = false, pathAccum = 0;
+    let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    const layers = [];
+    const usedTools = new Set();
+    let curLayerZ = -1, pendingLayer = false;
+
+    const ensureLayer = (lz) => {
+      if (!layers.length || pendingLayer || Math.abs(lz - curLayerZ) > 0.015) {
+        if (layers.length) {
+          layers[layers.length - 1].endVert = segCount * 2;
+          layers[layers.length - 1].supEndVert = supSegCount * 2;
+        }
+        layers.push({z: lz, startVert: segCount * 2, endVert: segCount * 2, supStartVert: supSegCount * 2, supEndVert: supSegCount * 2});
+        curLayerZ = lz;
+        pendingLayer = false;
+      }
+    };
+    const compactVerts = (buf, startKey, endKey) => {
+      let write = 0;
+      for (let li = 0; li < layers.length; li++) {
+        const layer = layers[li];
+        const s0 = layer[startKey] >> 1, s1 = layer[endKey] >> 1;
+        layer[startKey] = write * 2;
+        let k = s0, keep = true;
+        while (k < s1) {
+          const a = k * 12;
+          if (k + 1 < s1) {
+            const b = (k + 1) * 12;
+            const dx = buf[a + 6] - buf[b], dy = buf[a + 7] - buf[b + 1], dz = buf[a + 8] - buf[b + 2];
+            const sameCol = buf[a + 3] === buf[b + 3] && buf[a + 4] === buf[b + 4] && buf[a + 5] === buf[b + 5];
+            if (sameCol && dx * dx + dy * dy + dz * dz < 0.02) {
+              const dst = write * 12;
+              buf[dst] = buf[a]; buf[dst + 1] = buf[a + 1]; buf[dst + 2] = buf[a + 2];
+              buf[dst + 3] = buf[a + 3]; buf[dst + 4] = buf[a + 4]; buf[dst + 5] = buf[a + 5];
+              buf[dst + 6] = buf[b + 6]; buf[dst + 7] = buf[b + 7]; buf[dst + 8] = buf[b + 8];
+              buf[dst + 9] = buf[b + 9]; buf[dst + 10] = buf[b + 10]; buf[dst + 11] = buf[b + 11];
+              write++;
+              k += 2;
+              continue;
+            }
+          }
+          if (keep || s1 - s0 === 1) {
+            if (write !== k) buf.copyWithin(write * 12, a, a + 12);
+            write++;
+          }
+          keep = !keep;
+          k++;
+        }
+        layer[endKey] = write * 2;
+      }
+      return write;
+    };
+    const compactModelByLayer = () => {
+      let write = 0, seenLayer = 0;
+      for (let li = 0; li < layers.length; li++) {
+        const layer = layers[li];
+        const s0 = layer.startVert >> 1, s1 = layer.endVert >> 1;
+        layer.startVert = write * 2;
+        if (s1 > s0) {
+          const keepLayer = (seenLayer++ % 2) === 0 || li === layers.length - 1;
+          if (keepLayer) {
+            const len = s1 - s0;
+            if (write !== s0) verts.copyWithin(write * 12, s0 * 12, s1 * 12);
+            write += len;
+          }
+        }
+        layer.endVert = write * 2;
+      }
+      return write;
+    };
+    const compactSupByLayer = () => {
+      // Keep every 2nd non-empty support layer completely intact so tiny upper tree-support rings never break!
+      let write = 0, seenSupLayer = 0;
+      for (let li = 0; li < layers.length; li++) {
+        const layer = layers[li];
+        const s0 = layer.supStartVert >> 1, s1 = layer.supEndVert >> 1;
+        layer.supStartVert = write * 2;
+        if (s1 > s0) {
+          const keepLayer = (seenSupLayer++ % 2) === 0;
+          if (keepLayer) {
+            const len = s1 - s0;
+            if (write !== s0) supVerts.copyWithin(write * 12, s0 * 12, s1 * 12);
+            write += len;
+          }
+        }
+        layer.supEndVert = write * 2;
+      }
+      return write;
+    };
+    const pushSeg = (x1, y1, z1, x2, y2, z2) => {
+      if (isSupport) {
+        if (supSegCount >= maxSupSegments) {
+          if (layers.length) layers[layers.length - 1].supEndVert = supSegCount * 2;
+          supSegCount = compactSupByLayer();
+          supLayerStride = Math.min(16, supLayerStride * 2);
+          if (supSegCount >= maxSupSegments) {
+            supSegCount = compactVerts(supVerts, 'supStartVert', 'supEndVert');
+          }
+          if (supSegCount >= maxSupSegments) return;
+        }
+        if (supSegCount >= supCapacity) {
+          supCapacity = Math.min(maxSupSegments, supCapacity * 2);
+          const grown = new Float32Array(supCapacity * 12);
+          grown.set(supVerts);
+          supVerts = grown;
+        }
+        const o = supSegCount * 12;
+        supVerts[o] = x1; supVerts[o + 1] = y1; supVerts[o + 2] = z1; supVerts[o + 3] = supportColor[0]; supVerts[o + 4] = supportColor[1]; supVerts[o + 5] = supportColor[2];
+        supVerts[o + 6] = x2; supVerts[o + 7] = y2; supVerts[o + 8] = z2; supVerts[o + 9] = supportColor[0]; supVerts[o + 10] = supportColor[1]; supVerts[o + 11] = supportColor[2];
+        supSegCount++;
+      } else {
+        if (segCount >= maxModelSegments) {
+          if (layers.length) layers[layers.length - 1].endVert = segCount * 2;
+          skipSparseInfill = true;
+          if (modelCompactions === 0) {
+            segCount = compactVerts(verts, 'startVert', 'endVert');
+            modelMinStep = Math.min(1.6, Math.max(modelMinStep * 1.4, 0.45));
+          } else {
+            segCount = compactModelByLayer();
+            modelLayerStride = Math.min(16, modelLayerStride * 2);
+            if (segCount >= maxModelSegments) segCount = compactVerts(verts, 'startVert', 'endVert');
+          }
+          modelCompactions++;
+          if (segCount >= maxModelSegments) return;
+        }
+        if (segCount >= capacity) {
+          capacity = Math.min(maxModelSegments, capacity * 2);
+          const grown = new Float32Array(capacity * 12);
+          grown.set(verts);
+          verts = grown;
+        }
+        const base = palette[tool % palette.length];
+        const tone = isSolidInfill ? 0.87 : isSparseInfill ? 0.78 : 1.0;
+        const r = base[0] * tone, g = base[1] * tone, b = base[2] * tone;
+        const o = segCount * 12;
+        verts[o] = x1; verts[o + 1] = y1; verts[o + 2] = z1; verts[o + 3] = r; verts[o + 4] = g; verts[o + 5] = b;
+        verts[o + 6] = x2; verts[o + 7] = y2; verts[o + 8] = z2; verts[o + 9] = r; verts[o + 10] = g; verts[o + 11] = b;
+        segCount++;
+        usedTools.add(tool);
+      }
+      if (x1 < minX) minX = x1; if (x1 > maxX) maxX = x1;
+      if (x2 < minX) minX = x2; if (x2 > maxX) maxX = x2;
+      if (y1 < minY) minY = y1; if (y1 > maxY) maxY = y1;
+      if (y2 < minY) minY = y2; if (y2 > maxY) maxY = y2;
+      if (z1 < minZ) minZ = z1; if (z1 > maxZ) maxZ = z1;
+      if (z2 < minZ) minZ = z2; if (z2 > maxZ) maxZ = z2;
+    };
+
+    let offset = 0, pending = '', lastYield = Date.now(), lastPct = -1;
+    for await (const chunk of streamChunks(file.stream())) {
+      if (!isActive()) return null;
+      offset += chunk.byteLength;
+      const text = pending + decoder.decode(chunk, {stream: true});
+      const lines = text.split('\n');
+      pending = lines.pop() || '';
+      for (let li = 0; li < lines.length; li++) {
+        let line = lines[li].trim();
+        if (!line) continue;
+        const c0 = line.charCodeAt(0);
+        if (c0 === 59) { // ';'
+          if (line.startsWith(';LAYER_CHANGE') || line.startsWith('; LAYER_CHANGE')) pendingLayer = true;
+          else if (line.startsWith(';TYPE:') || line.startsWith('; TYPE:')) {
+            isSupport = /\bsupport\b/i.test(line);
+            isSolidInfill = !isSupport && /\bsolid infill\b/i.test(line);
+            isOuter = !isSupport && !isSolidInfill && /\b(?:outer wall|inner wall|overhang|top surface|bottom surface|bridge|skirt|brim)\b/i.test(line);
+            isSparseInfill = !isSupport && !isSolidInfill && !isOuter && /\binfill\b/i.test(line);
+            hasLast = false; pathAccum = 0;
+          }
+          continue;
+        }
+        const semi = line.indexOf(';');
+        if (semi !== -1) line = line.slice(0, semi).trim();
+        if (!line) continue;
+        if (c0 === 84) { // 'T'
+          const m = /^T(\d+)/.exec(line);
+          if (m && Number(m[1]) < 32) { tool = Number(m[1]); hasLast = false; pathAccum = 0; }
+          continue;
+        }
+        if (c0 === 77) { // 'M'
+          if (line.startsWith('M82')) absE = true;
+          else if (line.startsWith('M83')) absE = false;
+          else if (line.startsWith('MMU_CHANGE_TOOL')) {
+            const m = /\bTOOL=(\d+)/.exec(line);
+            if (m && Number(m[1]) < 32) { tool = Number(m[1]); hasLast = false; pathAccum = 0; }
+          }
+          continue;
+        }
+        if (c0 !== 71) continue; // only 'G'
+        const sp = line.indexOf(' ');
+        const cmd = sp === -1 ? line : line.slice(0, sp);
+        if (cmd === 'G90') { absXYZ = true; continue; }
+        if (cmd === 'G91') { absXYZ = false; continue; }
+        if (cmd === 'G92') {
+          const rest = sp === -1 ? '' : line.slice(sp + 1);
+          for (const tok of rest.split(/\s+/)) {
+            if (!tok) continue;
+            const k = tok.charCodeAt(0), val = Number(tok.slice(1));
+            if (!Number.isFinite(val)) continue;
+            if (k === 69) e = val; else if (k === 88) x = val; else if (k === 89) y = val; else if (k === 90) z = val;
+          }
+          hasLast = false; pathAccum = 0;
+          continue;
+        }
+        if (cmd !== 'G0' && cmd !== 'G1' && cmd !== 'G2' && cmd !== 'G3') continue;
+        const rest = sp === -1 ? '' : line.slice(sp + 1);
+        let nx = x, ny = y, nz = z, ne = e, hasE = false, hasXY = false, ai = 0, aj = 0;
+        for (const tok of rest.split(/\s+/)) {
+          if (!tok) continue;
+          const k = tok.charCodeAt(0), val = Number(tok.slice(1));
+          if (!Number.isFinite(val)) continue;
+          if (k === 88) { nx = absXYZ ? val : x + val; hasXY = true; }
+          else if (k === 89) { ny = absXYZ ? val : y + val; hasXY = true; }
+          else if (k === 90) { nz = absXYZ ? val : z + val; }
+          else if (k === 69) { ne = absE ? val : e + val; hasE = true; }
+          else if (k === 73) { ai = val; }
+          else if (k === 74) { aj = val; }
+        }
+        const deltaE = hasE ? (ne - e) : 0;
+        const extruding = cmd !== 'G0' && deltaE > 0.00001 && hasXY;
+        if (extruding && nz >= 0 && nz <= 600) {
+          ensureLayer(nz);
+          const skipSupLayer = isSupport && supLayerStride > 1 && ((layers.length - 1) % supLayerStride !== 0);
+          const skipModLayer = !isSupport && modelLayerStride > 1 && ((layers.length - 1) % modelLayerStride !== 0);
+          if (skipSupLayer || skipModLayer || (isSparseInfill && skipSparseInfill)) {
+            hasLast = false; pathAccum = 0;
+          } else {
+            const step = isSupport ? supMinStep : isOuter ? modelMinStep * 0.7 : isSolidInfill ? modelMinStep * 1.15 : Math.max(modelMinStep * 2.0, 0.9);
+            if (cmd === 'G2' || cmd === 'G3') {
+              const cx = x + ai, cy = y + aj;
+              const r = Math.hypot(x - cx, y - cy);
+              if (r > 0.05 && r < 500) {
+                const a0 = Math.atan2(y - cy, x - cx);
+                let da = Math.atan2(ny - cy, nx - cx) - a0;
+                if (cmd === 'G2' && da >= 0) da -= Math.PI * 2;
+                if (cmd === 'G3' && da <= 0) da += Math.PI * 2;
+                const steps = Math.max(3, Math.min(10, Math.ceil(Math.abs(da) * r / Math.max(step * 2, 0.8))));
+                let px = x, py = y, pz = z;
+                for (let s = 1; s <= steps; s++) {
+                  const t = s / steps, ang = a0 + da * t;
+                  const qx = s === steps ? nx : cx + Math.cos(ang) * r;
+                  const qy = s === steps ? ny : cy + Math.sin(ang) * r;
+                  const qz = z + (nz - z) * t;
+                  pushSeg(px, py, pz, qx, qy, qz);
+                  px = qx; py = qy; pz = qz;
+                }
+                lastDrawnX = nx; lastDrawnY = ny; lastDrawnZ = nz; hasLast = true; pathAccum = 0;
+              }
+            } else {
+              const sx = hasLast ? lastDrawnX : x, sy = hasLast ? lastDrawnY : y, sz = hasLast ? lastDrawnZ : z;
+              const segLen = Math.hypot(nx - x, ny - y, nz - z);
+              pathAccum += segLen;
+              const dist = Math.hypot(nx - sx, ny - sy, nz - sz);
+              if (dist >= step || pathAccum >= step || !hasLast) {
+                pushSeg(sx, sy, sz, nx, ny, nz);
+                lastDrawnX = nx; lastDrawnY = ny; lastDrawnZ = nz; hasLast = true; pathAccum = 0;
+              }
+            }
+          }
+        } else {
+          hasLast = false; pathAccum = 0;
+        }
+        x = nx; y = ny; z = nz; e = ne;
+      }
+      const pct = Math.min(99, Math.floor(offset * 100 / Math.max(file.size, 1)));
+      if (Date.now() - lastYield > 45 || pct >= lastPct + 8) {
+        onProgress(pct);
+        lastPct = pct;
+        lastYield = Date.now();
+        await new Promise(resolve => setTimeout(resolve, 0));
+      }
+    }
+    if (layers.length) {
+      layers[layers.length - 1].endVert = segCount * 2;
+      layers[layers.length - 1].supEndVert = supSegCount * 2;
+    }
+    if (!segCount && !supSegCount) return null;
+    return {
+      verts: verts.subarray(0, segCount * 12),
+      supVerts: supVerts.subarray(0, supSegCount * 12),
+      segments: segCount + supSegCount,
+      supportSegments: supSegCount,
+      hasSupports: supSegCount > 0,
+      layers,
+      usedTools: [...usedTools].sort((a, b) => a - b),
+      bounds: {minX, maxX, minY, maxY, minZ, maxZ},
+    };
+  }
+
+  async function loadGcodeViewer(file, colors, force = false) {
+    if (!gcodeViewer || typeof gcodeCanvas?.getContext !== 'function') return;
+    const current = ++viewerTicket;
+    stopViewerPlay();
+    viewerFile = file;
+    viewerColors = colors;
+    viewerModel = null;
+    if (!file) {
+      if (gcodeOverlay) gcodeOverlay.hidden = true;
+      if (gcodeHud) gcodeHud.hidden = true;
+      if (gcodeControls) gcodeControls.hidden = true;
+      renderGcodeViewer();
+      return;
+    }
+    if (gcodeOverlay) gcodeOverlay.hidden = false;
+    if (gcodeLoadBtn) gcodeLoadBtn.hidden = true;
+    setBusy(gcodeLoadStatus, true);
+    setMessage(gcodeLoadStatus, '3D-Vorschau wird geladen …');
+    if (gcodeControls) gcodeControls.hidden = true;
+    if (gcodeHud) gcodeHud.hidden = true;
+    try {
+      const model = await parseGcode3D(file, colors, pct => {
+        if (current === viewerTicket) setMessage(gcodeLoadStatus, `3D-Vorschau wird geladen (${pct} %) …`);
+      }, () => current === viewerTicket);
+      if (current !== viewerTicket) return;
+      setBusy(gcodeLoadStatus, false);
+      if (!model) {
+        setMessage(gcodeLoadStatus, 'Keine 3D-Druckbahnen erkannt.');
+        return;
+      }
+      viewerModel = model;
+      const gl = initViewerGl();
+      if (gl && viewerBuf) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, viewerBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, model.verts, gl.STATIC_DRAW);
+      }
+      if (gl && viewerSupBuf) {
+        gl.bindBuffer(gl.ARRAY_BUFFER, viewerSupBuf);
+        gl.bufferData(gl.ARRAY_BUFFER, model.supVerts, gl.STATIC_DRAW);
+      }
+      if (gcodeShowSupports) {
+        gcodeShowSupports.disabled = !model.hasSupports;
+        gcodeShowSupports.checked = model.hasSupports;
+      }
+      if (gcodeSupportsWrap) {
+        gcodeSupportsWrap.classList.toggle('is-empty', !model.hasSupports);
+        setMessage(gcodeSupportsWrap, model.hasSupports ? '' : 'In dieser Datei sind keine Supports enthalten.', ' ', 'title');
+      }
+      if (gcodeOverlay) gcodeOverlay.hidden = true;
+      if (gcodeLayer) {
+        gcodeLayer.min = '1';
+        gcodeLayer.max = String(model.layers.length);
+        gcodeLayer.value = String(model.layers.length);
+      }
+      updateViewerLayerLabel();
+      if (gcodeControls) gcodeControls.hidden = false;
+      if (gcodeHud) {
+        gcodeHud.replaceChildren();
+        const txt = document.createElement('span');
+        const segText = model.segments >= 1000 ? `${(model.segments / 1000).toFixed(model.segments >= 10000 ? 0 : 1)}k` : String(model.segments);
+        setMessage(txt, [`${BED_SIZE}×${BED_SIZE} mm`, `${model.layers.length} Schichten`, `${segText} Segmente`], ' · ');
+        gcodeHud.append(txt);
+        if (model.usedTools.length) {
+          const dots = document.createElement('span');
+          dots.className = 'telemetry-swatches';
+          for (const t of model.usedTools) {
+            const dot = document.createElement('span');
+            dot.className = 'telemetry-swatch';
+            dot.style.background = colors[t % colors.length];
+            dot.title = `T${t}`;
+            dots.append(dot);
+          }
+          gcodeHud.append(dots);
+        }
+        gcodeHud.hidden = false;
+      }
+      frameViewerModel('3d');
+    } catch {
+      if (current === viewerTicket) {
+        setBusy(gcodeLoadStatus, false);
+        setMessage(gcodeLoadStatus, '3D-Vorschau konnte nicht geladen werden.');
+      }
+    }
+  }
+
+  if (gcodeLoadBtn) gcodeLoadBtn.onclick = () => { if (viewerFile) void loadGcodeViewer(viewerFile, viewerColors, true); };
+  if (get('gcodeView3d')) get('gcodeView3d').onclick = () => frameViewerModel('3d');
+  if (get('gcodeViewTop')) get('gcodeViewTop').onclick = () => frameViewerModel('top');
+  if (get('gcodeViewFront')) get('gcodeViewFront').onclick = () => frameViewerModel('front');
+  if (get('gcodeReset')) get('gcodeReset').onclick = () => frameViewerModel('3d');
+  if (get('gcodeZoomIn')) get('gcodeZoomIn').onclick = () => { viewerCam.dist = Math.max(40, viewerCam.dist * 0.8); renderGcodeViewer(); };
+  if (get('gcodeZoomOut')) get('gcodeZoomOut').onclick = () => { viewerCam.dist = Math.min(1100, viewerCam.dist * 1.25); renderGcodeViewer(); };
+  if (get('gcodeExpand')) get('gcodeExpand').onclick = () => {
+    get('previews')?.classList?.toggle('expanded');
+    setTimeout(() => { resizeViewerCanvas(); renderGcodeViewer(); }, 30);
+  };
+  if (gcodeLayer) gcodeLayer.oninput = () => {
+    stopViewerPlay();
+    updateViewerLayerLabel();
+    renderGcodeViewer();
+  };
+  if (gcodeShowSupports) gcodeShowSupports.onchange = () => renderGcodeViewer();
+  if (gcodePlay) gcodePlay.onclick = () => {
+    if (!viewerModel) return;
+    if (viewerPlayTimer) { stopViewerPlay(); return; }
+    if (Number(gcodeLayer.value) >= viewerModel.layers.length) gcodeLayer.value = '1';
+    gcodePlay.textContent = '⏸';
+    const step = Math.max(1, Math.ceil(viewerModel.layers.length / 90));
+    viewerPlayTimer = setInterval(() => {
+      if (!viewerModel) { stopViewerPlay(); return; }
+      const next = Math.min(viewerModel.layers.length, Number(gcodeLayer.value) + step);
+      gcodeLayer.value = String(next);
+      updateViewerLayerLabel();
+      renderGcodeViewer();
+      if (next >= viewerModel.layers.length) stopViewerPlay();
+    }, 65);
+  };
+  if (gcodeCanvas && typeof gcodeCanvas.addEventListener === 'function') {
+    let dragMode = null, lastX = 0, lastY = 0;
+    gcodeCanvas.addEventListener('contextmenu', e => e.preventDefault());
+    gcodeCanvas.addEventListener('pointerdown', e => {
+      dragMode = (e.button === 2 || e.shiftKey) ? 'pan' : 'orbit';
+      lastX = e.clientX; lastY = e.clientY;
+      gcodeCanvas.setPointerCapture?.(e.pointerId);
+    });
+    gcodeCanvas.addEventListener('pointermove', e => {
+      if (!dragMode) return;
+      const dx = e.clientX - lastX, dy = e.clientY - lastY;
+      lastX = e.clientX; lastY = e.clientY;
+      if (dragMode === 'orbit') {
+        viewerCam.yaw -= dx * 0.008;
+        viewerCam.pitch = Math.max(-1.45, Math.min(1.55, viewerCam.pitch + dy * 0.008));
+      } else {
+        const pan = viewerCam.dist * 0.0018;
+        const cy = Math.cos(viewerCam.yaw), sy = Math.sin(viewerCam.yaw);
+        viewerCam.tx -= (dx * cy - dy * sy) * pan;
+        viewerCam.ty += (dx * sy + dy * cy) * pan;
+      }
+      renderGcodeViewer();
+    });
+    const endDrag = () => { dragMode = null; };
+    gcodeCanvas.addEventListener('pointerup', endDrag);
+    gcodeCanvas.addEventListener('pointercancel', endDrag);
+    gcodeCanvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      viewerCam.dist = Math.max(40, Math.min(1100, viewerCam.dist * (e.deltaY > 0 ? 1.12 : 0.89)));
+      renderGcodeViewer();
+    }, {passive: false});
+    window.addEventListener?.('resize', () => { if (previewMode === '3d') renderGcodeViewer(); });
+  }
 
   function setPreview(id, image) {
     const tag = get(id + 'Image');
@@ -953,11 +2336,19 @@ async function pngPayload(blob) {
   function showFilePreview(image, caption = '', topImage) {
     setPreview('filePreview', image);
     setPreview('topPreview', topImage);
-    get('previews').hidden = !image && !topImage;
+    const has3d = !!inspected;
+    get('previews').hidden = !image && !topImage && !has3d;
     setMessage(get('filePreviewCaption'), caption);
+    if (previewTabThumbs) previewTabThumbs.disabled = !image && !topImage;
+    if (has3d && previewMode === '3d') {
+      if (gcodeViewer) gcodeViewer.hidden = false;
+      if (thumbPreviews) thumbPreviews.hidden = true;
+    } else if (!has3d && (image || topImage)) {
+      setPreviewTab('thumbs');
+    }
   }
 
-  const fixAll = get('fixAll'), batchResults = get('batchResults'), batchStatus = get('batchStatus'), batchList = get('batchList');
+  const fixAll = get('fixAll'), batchResults = get('batchResults'), batchStatus = get('batchStatus'), batchList = get('batchList'), uploadAll = get('uploadAll');
   const batchRows = new Map();
   let batchRunning = false, saving = false;
   let saveCandidate, saveTrigger;
@@ -965,6 +2356,90 @@ async function pngPayload(blob) {
   function canUpload(job) {
     return !!(embedded && job && ['moonraker','stock'].includes(networkMode) && job.mode === networkMode
       && availability === 'ready' && job.blob.size <= maxUpload && !job.sidecars.has('.acm') && !sending && !starting && !batchRunning);
+  }
+  function uploadableBatchEntries() {
+    return [...batchRows.values()].filter(entry => entry.job && !entry.uploaded && canUpload(entry.job));
+  }
+  function uploadDisabledReason(job, isBatch = false) {
+    if (!embedded) return 'Der Drucker-Upload steht im Orca-Tab zur Verfügung.';
+    if (sending || starting || batchRunning) return 'Bitte warten, ein Vorgang läuft …';
+    if (confirmation) return 'Zuerst die offene Upload-Bestätigung abschließen.';
+    if (!job) return isBatch ? 'Platte wird noch korrigiert …' : 'Zuerst „Datei fixen“ ausführen.';
+    if (!['moonraker','stock'].includes(networkMode)) return 'Kein unterstützter Drucker im LAN verbunden.';
+    if (job.mode !== networkMode) return 'Datei wurde für einen anderen Firmware-Modus gefixt. Erneut fixen.';
+    if (availability === 'busy') return 'Drucker beschäftigt. Upload gesperrt.';
+    if (availability !== 'ready') return 'Druckerstatus nicht bestätigt. Upload gesperrt.';
+    if (job.blob.size > maxUpload) return 'Die korrigierte Datei ist für den Upload zu groß.';
+    if (job.sidecars.has('.acm')) return 'ACE-Dateien gemeinsam als ZIP exportieren.';
+    return '';
+  }
+  function uploadAllDisabledReason() {
+    if (confirmation) return 'Zuerst die offene Upload-Bestätigung abschließen.';
+    if (!batchRows.size) return 'Zuerst „Alle Platten fixen“ ausführen.';
+    const withJob = [...batchRows.values()].filter(entry => entry.job);
+    if (!withJob.length) return batchRunning ? 'Bitte warten, ein Vorgang läuft …' : 'Zuerst „Alle Platten fixen“ ausführen.';
+    const pending = withJob.filter(entry => !entry.uploaded);
+    if (!pending.length) return 'Alle gefixten Platten wurden bereits hochgeladen.';
+    return uploadDisabledReason(pending[0].job, true);
+  }
+  const disabledHint = get('disabledHint');
+  let hintTimer, hintButton = null;
+  function hideDisabledHint() {
+    clearTimeout(hintTimer);
+    hintButton = null;
+    if (disabledHint) disabledHint.hidden = true;
+  }
+  function showDisabledHint(button) {
+    if (!disabledHint || !button) return hideDisabledHint();
+    const reason = button.getAttribute('data-reason');
+    if (!button.disabled || !reason) return hideDisabledHint();
+    hintButton = button;
+    disabledHint.textContent = reason;
+    disabledHint.hidden = false;
+    if (typeof button.getBoundingClientRect === 'function') {
+      const rect = button.getBoundingClientRect();
+      const tip = disabledHint.getBoundingClientRect();
+      const left = Math.max(8, Math.min(window.innerWidth - tip.width - 8, rect.left + (rect.width - tip.width) / 2));
+      const above = rect.top - tip.height - 8;
+      const top = above >= 8 ? above : Math.min(window.innerHeight - tip.height - 8, rect.bottom + 8);
+      disabledHint.style.left = `${Math.round(left)}px`;
+      disabledHint.style.top = `${Math.round(top)}px`;
+    }
+  }
+  function findDisabledButton(clientX, clientY) {
+    if (typeof document.elementsFromPoint !== 'function') return null;
+    for (const node of document.elementsFromPoint(clientX, clientY)) {
+      if (node.tagName === 'BUTTON' && node.disabled && node.getAttribute('data-reason')) return node;
+    }
+    return null;
+  }
+  if (typeof document.addEventListener === 'function') {
+    document.addEventListener('pointermove', event => {
+      const target = findDisabledButton(event.clientX, event.clientY);
+      if (target) { clearTimeout(hintTimer); showDisabledHint(target); }
+      else if (hintButton) hideDisabledHint();
+    });
+    document.addEventListener('pointerdown', event => {
+      const target = findDisabledButton(event.clientX, event.clientY);
+      if (target) {
+        showDisabledHint(target);
+        clearTimeout(hintTimer);
+        hintTimer = setTimeout(hideDisabledHint, 3500);
+      } else hideDisabledHint();
+    });
+    window.addEventListener?.('scroll', hideDisabledHint, true);
+    window.addEventListener?.('blur', hideDisabledHint);
+  }
+  function setButtonState(button, disabled, reason = '') {
+    if (!button) return;
+    button.disabled = !!disabled;
+    const text = disabled ? reason : '';
+    setMessage(button, text, ' ', 'data-reason');
+    setMessage(button, text, ' ', 'aria-description');
+    if (hintButton === button) {
+      if (disabled && text) showDisabledHint(button);
+      else hideDisabledHint();
+    }
   }
 
   const startPrint = get('startPrint'), printConfirm = get('printConfirm'), printStatus = get('printStatus');
@@ -976,47 +2451,362 @@ async function pngPayload(blob) {
       uploaded = null;
       printConfirm.hidden = true;
     }
-    startPrint.disabled = !(matched && !sending && !starting && availability === "ready");
-    get('checkPrinter').disabled = !embedded || !host.value.trim() || sending || starting || batchRunning;
+    const startDisabled = !(matched && !sending && !starting && availability === "ready");
+    setButtonState(startPrint, startDisabled,
+      sending || starting ? 'Bitte warten, ein Vorgang läuft …'
+      : networkMode === 'stock' ? 'Mit Original-Firmware startest du den Druck am Gerät.'
+      : !matched ? 'Zuerst die gefixte Datei erfolgreich hochladen.'
+      : availability === 'busy' ? 'Drucker beschäftigt. Druckstart gesperrt.'
+      : 'Der Drucker ist belegt oder sein Status konnte nicht bestätigt werden.');
+    const checkDisabled = !embedded || !host.value.trim() || sending || starting || batchRunning || scanningPrinters;
+    setButtonState(get('checkPrinter'), checkDisabled,
+      !embedded ? 'Steht nur im Orca-Tab zur Verfügung.'
+      : !host.value.trim() ? 'Gib zuerst eine Druckeradresse ein.'
+      : scanningPrinters ? 'Druckersuche läuft bereits …'
+      : 'Bitte warten, ein Vorgang läuft …');
+    setButtonState(detectButton, !embedded || sending || starting || batchRunning || scanningPrinters,
+      !embedded ? 'Steht nur im Orca-Tab zur Verfügung.'
+      : scanningPrinters ? 'Druckersuche läuft bereits …'
+      : 'Bitte warten, ein Vorgang läuft …');
+    setButtonState(scanButton, !embedded || sending || starting || batchRunning || scanningPrinters,
+      !embedded ? 'Steht nur im Orca-Tab zur Verfügung.'
+      : scanningPrinters ? 'Druckersuche läuft bereits …'
+      : 'Bitte warten, ein Vorgang läuft …');
+    if (printerList) printerList.disabled = sending || starting || batchRunning || scanningPrinters;
     get('archivePlate').disabled = sending || starting || packingPlate || batchRunning;
-    fixAll.disabled = !pickedPackage || packingPlate || batchRunning || sending || starting || !!confirmation;
+    const fixAllDisabled = !pickedPackage || packingPlate || batchRunning || sending || starting || !!confirmation;
+    setButtonState(fixAll, fixAllDisabled,
+      !pickedPackage ? 'Ein Mehrplatten-Paket laden, um alle Platten zu fixen.'
+      : packingPlate ? 'Platten werden noch vorgeladen …'
+      : confirmation ? 'Zuerst die offene Upload-Bestätigung abschließen.'
+      : 'Bitte warten, ein Vorgang läuft …');
     for (const entry of batchRows.values()) {
-      entry.button.disabled = !canUpload(entry.job) || !!confirmation;
-      entry.saveButton.disabled = !entry.job || saving;
+      setButtonState(entry.button, !canUpload(entry.job) || !!confirmation, uploadDisabledReason(entry.job, true));
+      setButtonState(entry.saveButton, !entry.job || saving, saving ? 'Speichervorgang läuft …' : 'Platte wird noch korrigiert …');
     }
+    setButtonState(uploadAll, !uploadableBatchEntries().length || !!confirmation, uploadAllDisabledReason());
     const ready = result;
-    fix.disabled = !(plan && !result && !sending && !starting && !batchRunning);
-    save.disabled = !ready || saving;
-    saveZip.disabled = !(ready && result.sidecars.size && !packing);
-    upload.disabled = !canUpload(ready);
+    const fixDisabled = !(plan && !result && !sending && !starting && !batchRunning);
+    setButtonState(fix, fixDisabled,
+      sending || starting || batchRunning ? 'Bitte warten, ein Vorgang läuft …'
+      : result ? 'Die Datei wurde bereits gefixt.'
+      : 'Zuerst eine G-Code-Datei oder Platte laden.');
+    setButtonState(save, !ready || saving, saving ? 'Speichervorgang läuft …' : 'Zuerst „Datei fixen“ ausführen.');
+    setButtonState(saveZip, !(ready && result.sidecars.size && !packing),
+      packing ? 'ZIP wird erstellt …'
+      : !ready ? 'Zuerst „Datei fixen“ ausführen.'
+      : 'Für diese Datei sind keine Begleitdateien im ZIP nötig.');
+    setButtonState(upload, !canUpload(ready), uploadDisabledReason(ready, false));
+    setButtonState(draft, !(inspected && usedFilaments(inspected).length), 'Zuerst eine Datei mit erkannten Filamenten laden.');
   }
   if (!embedded) setMessage(uploadStatus, 'Der Drucker-Upload steht im Orca-Tab zur Verfügung.');
+  function populatePrinters(list, forceShow = false) {
+    if (!printerResults || !printerList) return;
+    if (!Array.isArray(list) || !list.length) {
+      printerResults.hidden = true;
+      printerList.replaceChildren();
+      return;
+    }
+    printerList.replaceChildren(...list.map(item => localOption([item.address, item.preset], item.address, ' · ')));
+    if (list.some(item => item.address === host.value.trim())) printerList.value = host.value.trim();
+    printerResults.hidden = !(forceShow || list.length > 1);
+  }
+  async function scanPrinters(auto = false) {
+    if (!embedded || sending || starting || batchRunning || scanningPrinters) return;
+    scanningPrinters = true;
+    refresh();
+    setBusy(detectionStatus, true);
+    setMessage(detectionStatus, 'Kobra 3 Max wird im lokalen Netz gesucht …');
+    try {
+      const found = await orcaRequest('scan_printers', {}, 25000);
+      if (manualHost && auto) return;
+      const list = Array.isArray(found) ? found : [];
+      populatePrinters(list, !auto && list.length > 0);
+      if (list.length) {
+        const chosen = list.find(item => item.address === host.value.trim()) || list[0];
+        if (!auto || !host.value.trim()) {
+          host.value = chosen.address;
+          savedHost = chosen.address;
+          try { localStorage.setItem('kobra-fixer-printer', savedHost); } catch {}
+          if (printerList) printerList.value = chosen.address;
+        }
+        await probeHost(`LAN-Suche: ${chosen.preset}`);
+      } else {
+        setBusy(detectionStatus, false);
+        setMessage(detectionStatus, 'Kein Kobra 3 Max im lokalen Netz gefunden. Gib die IP-Adresse manuell ein.');
+      }
+    } catch (error) {
+      setBusy(detectionStatus, false);
+      setMessage(detectionStatus, error.message);
+    } finally {
+      scanningPrinters = false;
+      refresh();
+    }
+  }
   async function detectHost(force = false) {
     if (!embedded || sending || starting || batchRunning || confirmation || (manualHost && !force)) return;
     if (force) manualHost = false;
     if (!lookup) {
+      setBusy(detectionStatus, true);
       setMessage(detectionStatus, 'Druckeradresse wird aus Orca gelesen …');
       lookup = orcaRequest('printer', {}, 4000).then(async printer => {
         if (manualHost) return;
-        host.value = printer?.address || savedHost;
-        await probeHost(printer ? `Orca-Profil: ${printer.preset}` : 'Manuelle Druckeradresse');
-      }).catch(() => {
+        if (printer?.printers?.length) populatePrinters(printer.printers);
+        const nextAddress = printer?.address || savedHost;
+        if (nextAddress) {
+          host.value = nextAddress;
+          if (printer?.address) {
+            savedHost = printer.address;
+            try { localStorage.setItem('kobra-fixer-printer', savedHost); } catch {}
+          }
+          await probeHost(printer ? `Orca-Profil: ${printer.preset}` : 'Manuelle Druckeradresse');
+        } else {
+          await scanPrinters(true);
+        }
+      }).catch(async () => {
         if (manualHost) return;
-        host.value = savedHost;
-        void probeHost('Manuelle Druckeradresse');
+        if (savedHost) {
+          host.value = savedHost;
+          await probeHost('Manuelle Druckeradresse');
+        } else {
+          await scanPrinters(true);
+        }
       }).finally(() => { lookup = null; });
     }
     await lookup;
   }
+  function formatDuration(seconds) {
+    const total = Math.max(0, Math.round(Number(seconds) || 0));
+    const hours = Math.floor(total / 3600);
+    const minutes = Math.floor((total % 3600) / 60);
+    if (hours > 0) return `${hours}h ${String(minutes).padStart(2, '0')}m`;
+    if (minutes > 0) return `${minutes}m ${String(total % 60).padStart(2, '0')}s`;
+    return `${total}s`;
+  }
+  function formatClock(date) {
+    return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  }
+  function renderTelemetry(telemetry, mode) {
+    if (!telemetryCard) return;
+    if (!telemetry || typeof telemetry !== 'object' || mode === 'unknown') {
+      telemetryCard.hidden = true;
+      if (livePrintProgress) livePrintProgress.hidden = true;
+      return;
+    }
+    telemetryCard.hidden = false;
+    const state = telemetry.state || 'unknown';
+    const stateLabels = {
+      printing: 'Druckt', paused: 'Pausiert', standby: 'Bereit',
+      complete: 'Fertig', cancelled: 'Abgebrochen', error: 'Fehler', unknown: 'Unbekannt'
+    };
+    telemetryState.setAttribute('data-state', state);
+    setMessage(telemetryStateText, stateLabels[state] || 'Unbekannt');
+    const now = new Date();
+    const stamp = `${formatClock(now)}:${String(now.getSeconds()).padStart(2, '0')}`;
+    const metaParts = [`Aktualisiert ${stamp}`];
+    if (mode === 'moonraker' && telemetry.port && telemetry.port !== 80) metaParts.unshift(`Moonraker :${telemetry.port}`);
+    else if (mode === 'stock' && telemetry.model) metaParts.unshift(telemetry.model);
+    setMessage(telemetryMeta, metaParts, ' · ');
+
+    const metricNodes = [];
+    const makeTile = (label, valueText, subText = '', heatPct = null, tone = '') => {
+      const tile = document.createElement('div');
+      tile.className = tone ? `telemetry-tile telemetry-tile-${tone}` : 'telemetry-tile';
+      const head = document.createElement('span');
+      head.className = 'telemetry-label';
+      setMessage(head, label);
+      const val = document.createElement('strong');
+      val.className = 'telemetry-value';
+      val.textContent = valueText;
+      tile.append(head, val);
+      if (subText) {
+        const sub = document.createElement('span');
+        sub.className = 'telemetry-sub';
+        if (Array.isArray(subText)) setMessage(sub, subText, ' · ');
+        else setMessage(sub, subText);
+        tile.append(sub);
+      }
+      if (heatPct !== null) {
+        const bar = document.createElement('span');
+        bar.className = 'telemetry-bar';
+        const fill = document.createElement('span');
+        fill.style.width = `${Math.max(0, Math.min(100, heatPct))}%`;
+        bar.append(fill);
+        tile.append(bar);
+      }
+      return tile;
+    };
+    if (telemetry.extruder) {
+      const {temp, target = 0, power, nozzle} = telemetry.extruder;
+      const sub = [target > 0 ? `Ziel ${target} °C` : 'Aus'];
+      if (typeof power === 'number' && target > 0) sub.push(`${power} %`);
+      if (typeof nozzle === 'number') sub.push(`${nozzle} mm`);
+      const pct = target > 0 ? Math.round((temp / target) * 100) : Math.min(100, Math.round((temp / 260) * 100));
+      metricNodes.push(makeTile('Düse', `${Number(temp).toFixed(1)} °C`, sub, pct, target > 0 ? 'hot' : ''));
+    }
+    if (telemetry.bed) {
+      const {temp, target = 0, power} = telemetry.bed;
+      const sub = [target > 0 ? `Ziel ${target} °C` : 'Aus'];
+      if (typeof power === 'number' && target > 0) sub.push(`${power} %`);
+      const pct = target > 0 ? Math.round((temp / target) * 100) : Math.min(100, Math.round((temp / 100) * 100));
+      metricNodes.push(makeTile('Heizbett', `${Number(temp).toFixed(1)} °C`, sub, pct, target > 0 ? 'warm' : ''));
+    }
+    const extraBits = [];
+    if (typeof telemetry.fan === 'number') extraBits.push({label: 'Lüfter', val: `${telemetry.fan} %`});
+    if (typeof telemetry.z === 'number') extraBits.push({label: 'Z', val: `${telemetry.z.toFixed(2)} mm`});
+    if (typeof telemetry.speed_factor === 'number') extraBits.push({label: 'Tempo', val: `${telemetry.speed_factor} %`});
+    if (typeof telemetry.flow_factor === 'number' && telemetry.flow_factor !== 100) extraBits.push({label: 'Fluss', val: `${telemetry.flow_factor} %`});
+    if (extraBits.length) {
+      const tile = document.createElement('div');
+      tile.className = 'telemetry-tile telemetry-tile-wide';
+      const grid = document.createElement('div');
+      grid.className = 'telemetry-mini-grid';
+      for (const bit of extraBits) {
+        const cell = document.createElement('span');
+        cell.className = 'telemetry-mini';
+        const l = document.createElement('span');
+        l.className = 'telemetry-label';
+        setMessage(l, bit.label);
+        const v = document.createElement('strong');
+        v.textContent = bit.val;
+        cell.append(l, v);
+        grid.append(cell);
+      }
+      tile.append(grid);
+      metricNodes.push(tile);
+    }
+    telemetryMetrics.replaceChildren(...metricNodes);
+    telemetryMetrics.hidden = !metricNodes.length;
+
+    const job = telemetry.job;
+    if (job && job.filename) {
+      telemetryJob.hidden = false;
+      telemetryJobName.textContent = job.filename;
+      const pct = typeof job.progress === 'number' ? job.progress : null;
+      telemetryJobPct.textContent = pct !== null ? `${pct.toFixed(pct % 1 ? 1 : 0)} %` : '';
+      const subParts = [];
+      if (job.current_object) subParts.push(`Objekt: ${job.current_object}`);
+      if (job.materials) subParts.push(job.materials);
+      telemetryJobSub.replaceChildren();
+      if (subParts.length || job.colors?.length) {
+        telemetryJobSub.hidden = false;
+        if (subParts.length) {
+          const txt = document.createElement('span');
+          setMessage(txt, subParts, ' · ');
+          telemetryJobSub.append(txt);
+        }
+        if (job.colors?.length) {
+          const dots = document.createElement('span');
+          dots.className = 'telemetry-swatches';
+          for (const hex of job.colors) {
+            const dot = document.createElement('span');
+            dot.className = 'telemetry-swatch';
+            dot.style.background = hex;
+            dot.title = hex;
+            dots.append(dot);
+          }
+          telemetryJobSub.append(dots);
+        }
+      } else {
+        telemetryJobSub.hidden = true;
+      }
+      if (pct !== null && livePrintProgress) {
+        updateProgress(livePrintProgress, state === 'complete' ? 100 : pct);
+      } else if (livePrintProgress) {
+        livePrintProgress.hidden = true;
+      }
+      const statNodes = [];
+      const addStat = (label, valueText) => {
+        const box = document.createElement('div');
+        box.className = 'telemetry-stat';
+        const l = document.createElement('span');
+        l.className = 'telemetry-label';
+        setMessage(l, label);
+        const v = document.createElement('strong');
+        if (Array.isArray(valueText)) setMessage(v, valueText, ' · ');
+        else v.textContent = valueText;
+        box.append(l, v);
+        statNodes.push(box);
+      };
+      if (typeof job.layer === 'number' && typeof job.total_layers === 'number') {
+        addStat('Schicht', `${job.layer} / ${job.total_layers}`);
+      }
+      if (typeof job.elapsed === 'number') {
+        addStat('Laufzeit', formatDuration(job.elapsed));
+      }
+      if (typeof job.remaining === 'number' && (state === 'printing' || state === 'paused')) {
+        const eta = new Date(Date.now() + job.remaining * 1000);
+        addStat('Restzeit', [`~${formatDuration(job.remaining)}`, `Fertig ca. ${formatClock(eta)}`]);
+      }
+      if (typeof job.filament_m === 'number') {
+        addStat('Filament', `${job.filament_m.toFixed(2)} m`);
+      }
+      telemetryJobStats.replaceChildren(...statNodes);
+      telemetryJobStats.hidden = !statNodes.length;
+    } else {
+      telemetryJob.hidden = true;
+      if (livePrintProgress) livePrintProgress.hidden = true;
+    }
+
+    const ace = telemetry.ace;
+    if (ace && Array.isArray(ace.slots) && ace.slots.length) {
+      telemetryAce.hidden = false;
+      const activeParts = [];
+      if (typeof ace.tool === 'number' && ace.tool >= 0) activeParts.push(`Aktiv: T${ace.tool}`);
+      if (ace.filament) activeParts.push(ace.filament);
+      setMessage(telemetryAceActive, activeParts, ' · ');
+      const slotNodes = ace.slots.map(slot => {
+        const chip = document.createElement('span');
+        chip.className = 'ace-slot' + (slot.active ? ' active' : '') + (!slot.loaded ? ' empty' : '');
+        if (slot.name) chip.title = `Slot ${slot.slot}: ${slot.name}`;
+        const dot = document.createElement('span');
+        dot.className = 'ace-dot';
+        if (slot.loaded) dot.style.background = slot.color;
+        const num = document.createElement('strong');
+        num.textContent = String(slot.slot);
+        const mat = document.createElement('span');
+        if (slot.loaded) mat.textContent = slot.material;
+        else setMessage(mat, 'Leer');
+        chip.append(dot, num, mat);
+        return chip;
+      });
+      telemetryAceSlots.replaceChildren(...slotNodes);
+    } else {
+      telemetryAce.hidden = true;
+    }
+  }
+
   async function probeHost(source) {
     const current = ++probeTicket, address = host.value.trim(), previous = fixMode();
-    const updateMode = async (mode, nextAvailability = 'unknown', stream = null) => {
+    const updateMode = async (mode, nextAvailability = 'unknown', stream = null, snapshot = null, telemetry = null) => {
       networkMode = mode;
       availability = nextAvailability;
-      cameraUrl = stream;
-      cameraPanel.hidden = availability !== 'busy';
-      if (cameraImage.getAttribute('src') !== stream) showCamera();
-      if (confirmation && !canUpload(confirmation.job)) {
+      if (!manualFirmware) {
+        if (mode === 'moonraker') firmware.value = 'moonraker';
+        else if (mode === 'stock' || mode === 'stock_offline') firmware.value = 'stock';
+      }
+      renderTelemetry(telemetry, mode);
+      if (mode === 'moonraker') {
+        if (stream || snapshot) {
+          if (stream) cameraUrl = stream;
+          if (snapshot) cameraSnapshot = snapshot;
+          cameraHost = address;
+        } else if (cameraHost !== address) {
+          cameraUrl = null;
+          cameraSnapshot = null;
+          cameraHost = null;
+        }
+        cameraPanel.hidden = false;
+      } else {
+        cameraUrl = null;
+        cameraSnapshot = null;
+        cameraHost = null;
+        cameraPanel.hidden = false;
+      }
+      showCamera(cameraOffline);
+      if (confirmation && (confirmation.entries
+        ? !confirmation.entries.every(item => isCurrentJob(item.job, item) && canUpload(item.job))
+        : !canUpload(confirmation.job))) {
         confirmation = null;
         uploadConfirm.hidden = true;
       }
@@ -1024,16 +2814,19 @@ async function pngPayload(blob) {
       refresh();
     };
     if (!embedded || !address) {
+      setBusy(detectionStatus, false);
       setMessage(detectionStatus, 'Keine Druckeradresse hinterlegt. Eine Datei für USB lässt sich trotzdem speichern.');
       await updateMode('unknown');
       return;
     }
+    setBusy(detectionStatus, true);
     setMessage(detectionStatus, [source, 'Verbindung wird geprüft …'], ' · ');
-    let info;
+    let info, probeError = '';
     try { info = await orcaRequest('probe', {printer:address}, 15000); }
-    catch { info = {}; }
-    const {mode = 'unknown', availability:nextAvailability = 'unknown', camera = null} = info;
+    catch (error) { info = {}; probeError = error?.message || ''; }
+    const {mode = 'unknown', availability:nextAvailability = 'unknown', camera = null, camera_snapshot:snapshot = null, telemetry = null} = info;
     if (current !== probeTicket || address !== host.value.trim()) return;
+    setBusy(detectionStatus, false);
     const labels = {
       moonraker:'Rinkhals / Moonraker erkannt.',
       stock:'Kobra 3 Max mit Original-Firmware erkannt. Anycubic-LAN-Upload verfügbar.',
@@ -1042,51 +2835,61 @@ async function pngPayload(blob) {
     };
     const labelsByAvailability = {busy:'Drucker beschäftigt. Upload gesperrt.',
       unknown:'Druckerstatus nicht bestätigt. Upload gesperrt.', ready:'Drucker bereit.'};
-    const messages = [source, labels[mode] || labels.unknown];
-    if (mode === 'moonraker' || mode === 'stock') messages.push(labelsByAvailability[nextAvailability]);
+    const messages = probeError ? [source, probeError] : [source, labels[mode] || labels.unknown];
+    if (!probeError && (mode === 'moonraker' || mode === 'stock')) messages.push(labelsByAvailability[nextAvailability]);
     setMessage(detectionStatus, messages, ' · ');
-    await updateMode(mode, nextAvailability, camera);
+    await updateMode(mode, nextAvailability, camera, snapshot, telemetry);
   }
-  firmware.onchange = () => build();
-  host.onchange = () => probeHost('Manuelle Druckeradresse');
+  firmware.onchange = () => {
+    manualFirmware = true;
+    return build();
+  };
+  host.onchange = () => {
+    manualFirmware = false;
+    return probeHost('Manuelle Druckeradresse');
+  };
   detectButton.disabled = !embedded;
-  detectButton.onclick = () => detectHost(true);
+  detectButton.onclick = () => {
+    manualFirmware = false;
+    return detectHost(true);
+  };
+  if (scanButton) scanButton.onclick = () => { manualHost = false; manualFirmware = false; void scanPrinters(false); };
+  if (printerList) printerList.onchange = () => {
+    if (!printerList.value) return;
+    manualHost = true;
+    manualFirmware = false;
+    host.value = printerList.value;
+    savedHost = printerList.value;
+    try { localStorage.setItem('kobra-fixer-printer', savedHost); } catch {}
+    void probeHost('Aus der Druckersuche');
+  };
   const pollPrinter = () => {
     if (document.hidden || sending || starting || batchRunning || confirmation || lookup || !host.value.trim()) return;
     return probeHost('Druckerstatus');
   };
   get('checkPrinter').onclick = pollPrinter;
   if (embedded) {
-    window.addEventListener('focus', () => void pollPrinter());
-    document.addEventListener('visibilitychange', () => {
-      showCamera();
-      if (!document.hidden) void pollPrinter();
-    });
-    let pollTimer;
-    const schedulePoll = () => {
-      clearTimeout(pollTimer);
-      if (!document.hidden) pollTimer = setTimeout(async () => {
-        await pollPrinter();
-        schedulePoll();
-      }, 15000);
-    };
-    document.addEventListener('visibilitychange', schedulePoll);
-    if (typeof document.hidden === 'boolean') schedulePoll();
+    document.addEventListener('visibilitychange', () => showCamera());
     void detectHost();
   }
   host.oninput = () => {
     manualHost = true;
+    manualFirmware = false;
     ++probeTicket;
     const previous = fixMode();
     networkMode = availability = 'unknown';
     cameraUrl = null;
-    cameraPanel.hidden = true;
+    cameraSnapshot = null;
+    cameraHost = null;
+    cameraPanel.hidden = false;
+    renderTelemetry(null, 'unknown');
     showCamera();
     if (previous !== fixMode() && inspected) void build();
     refresh();
     savedHost = host.value.trim();
     confirmation = null;
     uploadConfirm.hidden = true;
+    setBusy(detectionStatus, false);
     setMessage(detectionStatus, savedHost ? 'Adresse manuell eingegeben.' : '');
     try { localStorage.setItem('kobra-fixer-printer', savedHost); } catch {}
   };
@@ -1109,6 +2912,7 @@ async function pngPayload(blob) {
     const current = ++revision, data = inspected;
     result = null; plan = null; confirmation = null; uploadConfirm.hidden = true; report.hidden = true; get('jobResults').hidden = true; changes.replaceChildren(); rinkhalsChanges.replaceChildren(); refresh();
     if (!data) return;
+    setBusy(status, true);
     setMessage(status, 'Mögliche Reparaturen werden ermittelt …');
     try {
       const requestedMapping = mappingText.value.trim();
@@ -1119,13 +2923,14 @@ async function pngPayload(blob) {
       if (!Number.isSafeInteger(plateIndex) || plateIndex < 1) throw Error('Eine gültige Plattennummer eingeben.');
       let archive, archiveMessage = '';
       if (!stockOnly && archiveFile.files[0]) {
+        setBusy(archiveStatus, true);
         setMessage(archiveStatus, 'Orca-Paket wird gelesen …');
         try {
           archive = await orcaTopFromArchive(archiveFile.files[0], plateIndex, embedded ? inflateWithOrca : undefined);
           archiveMessage = `Original-Draufsicht für Platte ${plateIndex} wird verwendet.`;
         } catch (error) {
           archiveMessage = [error.message, 'Die übrigen Fixes bleiben verfügbar.'];
-        }
+        } finally { setBusy(archiveStatus, false); }
       }
       const images = await imageOptions(data, preview.files[0], top.files[0] || capturedTop, archive, stockOnly);
       if (current !== revision) return;
@@ -1137,12 +2942,13 @@ async function pngPayload(blob) {
       plan = {checked, data, options};
       renderReport(plan, false);
       const modelNamed = data.fields.has('printer_model=');
+      setBusy(status, false);
       setMessage(status, modelNamed ? 'Kobra 3 Max erkannt. „Datei fixen“ wählen.'
         : 'Die Datei enthält kein Druckermodell. „Datei fixen“ wendet die Regeln für den Kobra 3 Max an.');
 
       refresh();
     } catch (error) {
-      if (current === revision) setMessage(status, error.message);
+      if (current === revision) { setBusy(status, false); setMessage(status, error.message); }
     }
   }
 
@@ -1150,16 +2956,19 @@ async function pngPayload(blob) {
     setMessage(reportTitle, applied ? 'Angewendete Fixes' : 'Prüfergebnis');
     changes.replaceChildren();
     rinkhalsChanges.replaceChildren();
-    const actual = usedFilaments(data);
+    const fplan = filamentPlan(data, options);
+    const actual = fplan.used;
     const usedList = get('usedFilamentList');
     usedList.replaceChildren();
     setMessage(get('usedTitle'), `Verwendete Filamente (${actual.length})`);
     if (!actual.length) row('Verwendete Filamente konnten nicht eindeutig ermittelt werden.', usedList);
     for (const tool of actual) {
+      const targetTool = fplan.toolMap.get(tool);
+      const label = fplan.remapping && targetTool !== tool ? `T${tool} → T${targetTool}` : `T${tool}`;
       const material = filamentProfile(data, 'filament_type=', tool);
       const color = filamentProfile(data, 'filament_colour=', tool);
       const display = [material, /^#[0-9a-f]{6}$/i.test(color) ? color : ''].filter(Boolean).join(' · ');
-      row(display ? `Filament T${tool} · ${display}` : `Filament T${tool}`, usedList);
+      row(display ? `Filament ${label} · ${display}` : `Filament ${label}`, usedList);
     }
     for (const [key, {count,examples}] of data.removed) {
       const item = row(`${key} · ${count} ${applied ? 'entfernt' : 'inkompatible Zeile(n) gefunden'}`);
@@ -1203,7 +3012,8 @@ async function pngPayload(blob) {
       if (options.archive) notes.push(`Orca-Original für Platte ${options.plate} verwendet.`);
       if (options.schematic) notes.push('Draufsicht aus den Objektumrissen erzeugt.');
       if (!options.stockOnly && data.objects.size > 1 && !options.top) notes.push('Für die Objektvorschau am Display wird eine Draufsicht benötigt.');
-      if (usedFilaments(data).length) notes.push(`Werkzeuge: ${usedFilaments(data).map(t=>'T'+t).join(', ')}.`);
+      const finalTools = filamentPlan(data, options).finalTools;
+      if (finalTools.length) notes.push(`Werkzeuge: ${finalTools.map(t=>'T'+t).join(', ')}.`);
       if (embedded && checked.blob.size > maxUpload) notes.push('Die korrigierte Datei ist für den Upload zu groß.');
       if (options.mapping) notes.push('ACE-Dateien gemeinsam als ZIP exportieren.');
       else if (data.aceMarker) notes.push('Für diese ACE-Datei die vorhandene ACM-Zuordnung laden.');
@@ -1215,6 +3025,7 @@ async function pngPayload(blob) {
   async function selectFile(selected, captured = null) {
     const current = ++ticket;
     ++revision; inspected = null; result = null; plan = null; report.hidden = true; get('jobResults').hidden = true; changes.replaceChildren();
+    void loadGcodeViewer(null, DEFAULT_TOOL_COLORS);
     showFilePreview();
     get('scanProgress').hidden = true;
     accessories.disabled = true; preview.value = ''; top.value = '';
@@ -1224,27 +3035,48 @@ async function pngPayload(blob) {
     capturedTop = captured?.top || null;
     if (captured?.plate) plate.value = String(captured.plate);
     refresh();
-    if (!selected) { setMessage(status, 'Wähle die geslicte Platte oder eine Datei.'); return; }
-    setMessage(status, 'Datei wird geprüft …');
+    if (!selected) { setBusy(status, false); setMessage(status, 'Wähle die geslicte Platte oder eine Datei.'); return; }
     const scan = get('scanProgress');
-    updateProgress(scan, 0);
+    if (!captured?.inspected) {
+      setBusy(status, true);
+      setMessage(status, 'Datei wird geprüft …');
+      updateProgress(scan, 0);
+    }
     try {
-      const data = await inspect(selected, () => current === ticket, percent => {
+      const data = captured?.inspected || await inspect(selected, () => current === ticket, percent => {
         if (current === ticket) updateProgress(scan, percent);
       });
       if (current !== ticket) return;
-      inspected = data; accessories.disabled = false; draft.disabled = !usedFilaments(data).length;
+      inspected = data; accessories.disabled = false;
+      if (data.file.name !== selected.name) {
+        if (captured?.source === 'recent') setMessage(recentState, `Orca-Export · ${data.file.name}`);
+        else if (file.files[0] && file.files[0].name === selected.name) {
+          const cap = get('fileName');
+          if (cap) cap.textContent = data.file.name;
+        }
+      }
+      void loadGcodeViewer(data.file, viewerToolColors(data));
       try {
         const currentPlate = JSON.parse(data.fields.get('source_info:')?.[0]?.value || '{}').plate_index;
         if (!captured?.plate && Number.isSafeInteger(currentPlate) && currentPlate > 0) plate.value = currentPlate;
       } catch { /* Invalid metadata can be rebuilt with the selected plate number. */ }
       await build();
-    } catch (error) { if (current === ticket) setMessage(status, error.message); }
+    } catch (error) { if (current === ticket) { setBusy(status, false); setMessage(status, error.message); } }
     finally { if (current === ticket) scan.hidden = true; }
   }
   const recent = get('recentExport'), recentState = get('recentState'), projectExport = get('projectExport');
   const archiveChoice = get('archiveChoice'), archivePlate = get('archivePlate');
-  recent.disabled = projectExport.disabled = !embedded;
+  setButtonState(recent, !embedded, 'Steht nur im Orca-Tab zur Verfügung.');
+  setButtonState(projectExport, !embedded, 'Steht nur im Orca-Tab zur Verfügung.');
+  refresh();
+
+  function base64ToBytes(encoded) {
+    const bin = atob(encoded);
+    const len = bin.length;
+    const bytes = new Uint8Array(len);
+    for (let i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes;
+  }
 
   async function fromBridge(info, viaProject, active, update) {
     const parts = [];
@@ -1253,17 +3085,86 @@ async function pngPayload(blob) {
       if (!active()) return null;
       update(Math.floor(offset / info.size * 100));
       const encoded = await orcaRequest(viaProject ? 'project_read' : 'read', {...key, offset});
-      const bytes = Uint8Array.from(atob(encoded), char => char.charCodeAt(0));
+      const bytes = base64ToBytes(encoded);
       if (bytes.length !== Math.min(512 * 1024, info.size - offset)) throw Error('Der Orca-Export wurde unvollständig gelesen.');
-      parts.push(new Blob([bytes]));
+      parts.push(bytes);
     }
     if (!active()) return null;
     let topImage;
     if (info.top) {
       const encoded = await orcaRequest(viaProject ? 'project_top' : 'top', key);
-      topImage = new File([Uint8Array.from(atob(encoded), char => char.charCodeAt(0))], 'orca-top.png', {type:'image/png'});
+      topImage = new File([base64ToBytes(encoded)], 'orca-top.png', {type:'image/png'});
     }
     return {file:new File(parts, info.name), top:topImage};
+  }
+
+  function cachePackage(bundle) {
+    const cache = new Map();
+    const MAX_CACHE_BYTES = 128 * 1024 * 1024;
+    let cachedBytes = 0;
+    return {
+      plates: bundle.plates,
+      cache,
+      async read(index, active = () => true, update = () => {}) {
+        if (cache.has(index)) {
+          update(100);
+          return cache.get(index);
+        }
+        const data = await bundle.read(index, active, update);
+        if (data && data.file) {
+          const sz = data.file.size || 0;
+          if (sz <= MAX_CACHE_BYTES) {
+            for (const [k, v] of cache) {
+              if (cachedBytes + sz <= MAX_CACHE_BYTES) break;
+              cachedBytes -= (v?.file?.size || 0);
+              cache.delete(k);
+            }
+            cache.set(index, data);
+            cachedBytes += sz;
+          } else {
+            cache.clear();
+            cachedBytes = 0;
+          }
+        }
+        return data;
+      }
+    };
+  }
+
+  async function preloadPackage(bundle) {
+    const current = ++packageTicket;
+    const active = () => current === packageTicket;
+    const progress = get('recentProgress');
+    const total = bundle.plates.length;
+    packingPlate = true;
+    await selectFile(null);
+    setBusy(recentState, true);
+    updateProgress(progress, 0);
+    refresh();
+    try {
+      const firstPlate = bundle.plates[0];
+      setMessage(recentState, total > 1
+        ? `Platte ${firstPlate} wird vorgeladen (1/${total}) …`
+        : `G-Code für Platte ${firstPlate} wird entpackt …`);
+      const firstData = await bundle.read(firstPlate, active, percent => {
+        if (!active()) return;
+        updateProgress(progress, percent);
+      });
+      if (!active()) return;
+      if (!firstData) throw Error('Der Orca-Export wurde unvollständig gelesen.');
+      if (!firstData.inspected) {
+        firstData.inspected = await inspect(firstData.file, active);
+        if (firstData.inspected?.file) firstData.file = firstData.inspected.file;
+      }
+      if (!active()) return;
+      setBusy(recentState, false);
+      setMessage(recentState, [`Platte ${firstPlate}`, firstData.file.name], ' · ');
+      await selectFile(firstData.file, {plate:firstPlate, top:firstData.top, inspected:firstData.inspected});
+    } catch (error) {
+      if (active()) { setBusy(recentState, false); setMessage(recentState, error.message); }
+    } finally {
+      if (active()) { setBusy(recentState, false); packingPlate = false; progress.hidden = true; refresh(); }
+    }
   }
 
   async function loadPackagePlate(bundle, index) {
@@ -1272,17 +3173,26 @@ async function pngPayload(blob) {
     const progress = get('recentProgress');
     packingPlate = true;
     await selectFile(null);
-    setMessage(recentState, `G-Code für Platte ${index} wird entpackt …`);
-    updateProgress(progress, null);
+    if (!bundle.cache?.has(index)) {
+      setBusy(recentState, true);
+      setMessage(recentState, `G-Code für Platte ${index} wird entpackt …`);
+      updateProgress(progress, null);
+    }
     try {
       const data = await bundle.read(index, active, percent => active() && updateProgress(progress, percent));
       if (!active() || !data) return;
+      if (!data.inspected) {
+        data.inspected = await inspect(data.file, active);
+        if (data.inspected?.file) data.file = data.inspected.file;
+      }
+      if (!active()) return;
+      setBusy(recentState, false);
       setMessage(recentState, [`Platte ${index}`, data.file.name], ' · ');
-      await selectFile(data.file, {plate:index, top:data.top});
+      await selectFile(data.file, {plate:index, top:data.top, inspected:data.inspected});
     } catch (error) {
-      if (active()) setMessage(recentState, error.message);
+      if (active()) { setBusy(recentState, false); setMessage(recentState, error.message); }
     } finally {
-      if (active()) { packingPlate = false; progress.hidden = true; refresh(); }
+      if (active()) { setBusy(recentState, false); packingPlate = false; progress.hidden = true; refresh(); }
     }
   }
 
@@ -1291,6 +3201,7 @@ async function pngPayload(blob) {
     batchRows.clear();
     batchList.replaceChildren();
     batchResults.hidden = true;
+    setBusy(batchStatus, false);
     setMessage(batchStatus, '');
   }
 
@@ -1301,16 +3212,19 @@ async function pngPayload(blob) {
     const bundle = pickedPackage, mode = fixMode(), total = bundle.plates.length;
     const stockOnly = mode === 'stock';
     batchRunning = true;
-    file.disabled = recent.disabled = projectExport.disabled = host.disabled = firmware.disabled = true;
+    file.disabled = host.disabled = firmware.disabled = true;
+    setButtonState(recent, true, 'Bitte warten, ein Vorgang läuft …');
+    setButtonState(projectExport, true, 'Bitte warten, ein Vorgang läuft …');
     clearBatch();
     batchResults.hidden = false;
+    setBusy(batchStatus, true);
     let repaired = 0;
     try {
       for (const index of bundle.plates) {
         const item = document.createElement('li'), label = document.createElement('span');
         const detail = document.createElement('span'), button = document.createElement('button');
         const saveButton = document.createElement('button'), actions = document.createElement('div');
-        const entry = {index, detail, button, saveButton, job:null};
+        const entry = {index, detail, button, saveButton, job:null, uploaded:false};
         setMessage(label, `Platte ${index}`);
         setMessage(detail, 'Wird korrigiert …');
         button.type = saveButton.type = 'button';
@@ -1334,7 +3248,7 @@ async function pngPayload(blob) {
         try {
           const loaded = await bundle.read(index, () => true, () => {});
           if (!loaded) throw Error('Der Orca-Export wurde unvollständig gelesen.');
-          const data = await inspect(loaded.file);
+          const data = loaded.inspected || (loaded.inspected = await inspect(loaded.file));
           const images = await imageOptions(data, null, loaded.top, null, stockOnly);
           entry.job = repair(data, {...images, plate:index, stockOnly, mode});
           repaired++;
@@ -1346,23 +3260,27 @@ async function pngPayload(blob) {
           setMessage(detail, ['Korrektur fehlgeschlagen.', error.message]);
         }
       }
+      setBusy(batchStatus, false);
       setMessage(batchStatus, `${repaired} von ${total} Platten korrigiert.`);
     } finally {
+      setBusy(batchStatus, false);
       batchRunning = false;
       file.disabled = host.disabled = firmware.disabled = false;
-      recent.disabled = projectExport.disabled = !embedded;
+      setButtonState(recent, !embedded, 'Steht nur im Orca-Tab zur Verfügung.');
+      setButtonState(projectExport, !embedded, 'Steht nur im Orca-Tab zur Verfügung.');
       refresh();
     }
   };
 
   function showPackage(bundle) {
     if (!bundle.plates.length) throw Error('Dieses Orca-Paket enthält keinen G-Code. Exportiere eine geslicte Platte als .gcode oder .gcode.3mf.');
-    pickedPackage = bundle;
-    archivePlate.replaceChildren(...bundle.plates.map(number => localOption(`Platte ${number}`, String(number))));
-    archivePlate.value = String(bundle.plates[0]);
-    archiveChoice.hidden = bundle.plates.length < 2;
-    fixAll.hidden = bundle.plates.length < 2;
-    return loadPackagePlate(bundle, bundle.plates[0]);
+    const cached = cachePackage(bundle);
+    pickedPackage = cached;
+    archivePlate.replaceChildren(...cached.plates.map(number => localOption(`Platte ${number}`, String(number))));
+    archivePlate.value = String(cached.plates[0]);
+    archiveChoice.hidden = cached.plates.length < 2;
+    fixAll.hidden = cached.plates.length < 2;
+    return preloadPackage(cached);
   }
 
   archivePlate.onchange = () => pickedPackage && loadPackagePlate(pickedPackage, Number(archivePlate.value));
@@ -1374,9 +3292,11 @@ async function pngPayload(blob) {
     clearBatch();
     packingPlate = false;
     archiveChoice.hidden = get('recentProgress').hidden = true;
+    setBusy(recentState, false);
     setMessage(recentState, '');
     if (!selected || !/\.3mf$/i.test(selected.name)) return selectFile(selected);
     await selectFile(null);
+    setBusy(recentState, true);
     setMessage(recentState, 'Platten im Orca-Paket werden gesucht …');
     try {
       const archive = await readOrcaArchive(selected);
@@ -1388,7 +3308,7 @@ async function pngPayload(blob) {
         const top = await topFromPackage(undefined, index, archive).catch(() => null);
         return {file:new File([data], `${stem}-Platte-${index}.gcode`), top:top?.image};
       }});
-    } catch (error) { if (current === packageTicket) setMessage(recentState, error.message); }
+    } catch (error) { if (current === packageTicket) { setBusy(recentState, false); setMessage(recentState, error.message); } }
   };
 
   async function importFromOrca(all) {
@@ -1399,14 +3319,16 @@ async function pngPayload(blob) {
     fixAll.hidden = true;
     clearBatch();
     archiveChoice.hidden = true;
-    recent.disabled = projectExport.disabled = true;
+    setButtonState(recent, true, 'Bitte warten, ein Vorgang läuft …');
+    setButtonState(projectExport, true, 'Bitte warten, ein Vorgang läuft …');
     file.value = '';
     updateFileCaption(file);
     await selectFile(null);
+    setBusy(recentState, true);
     updateProgress(progress, null);
     try {
       setMessage(recentState, all ? 'Geslicte Platten werden übernommen …' : 'Geslicte Platte wird übernommen …');
-      const current = await orcaRequest(all ? 'current_project' : 'current', {}, 240000);
+      const current = await orcaRequest(all ? 'current_project' : 'current', {}, 600000);
       if (!active()) return;
       if (all) {
         if (!current) throw Error('Exportiere in Orca ein geslictes Projekt und öffne die .gcode.3mf-Datei.');
@@ -1418,11 +3340,16 @@ async function pngPayload(blob) {
       if (!info) throw Error('Noch kein Kobra-Export erfasst. Nach dem Slicen „G-Code exportieren“ wählen.');
       const data = await fromBridge(info, false, active, percent => updateProgress(progress, percent));
       if (!active() || !data) return;
+      setBusy(recentState, false);
       setMessage(recentState, `Orca-Export · ${info.name}`);
-      await selectFile(data.file, {...info, top:data.top});
+      await selectFile(data.file, {...info, top:data.top, source:'recent'});
     } catch (error) {
-      if (active()) setMessage(recentState, error.message);
-    } finally { recent.disabled = projectExport.disabled = false; if (active()) progress.hidden = true; }
+      if (active()) { setBusy(recentState, false); setMessage(recentState, error.message); }
+    } finally {
+      setButtonState(recent, !embedded, 'Steht nur im Orca-Tab zur Verfügung.');
+      setButtonState(projectExport, !embedded, 'Steht nur im Orca-Tab zur Verfügung.');
+      if (active()) { setBusy(recentState, false); progress.hidden = true; }
+    }
   }
   recent.onclick = () => importFromOrca(false);
   projectExport.onclick = () => importFromOrca(true);
@@ -1511,7 +3438,7 @@ async function pngPayload(blob) {
           const {base64} = await pngPayload(job.blob.slice(offset, offset + 512 * 1024));
           await orcaRequest('save_chunk', {token, bytes:base64});
         }
-        const name = await orcaRequest('save_finish', {token}, 180000);
+        const name = await orcaRequest('save_finish', {token}, 600000);
         setMessage(saveStatus, `Korrigierte Datei gespeichert: ${name}`);
       } catch (error) {
         if (token) void orcaRequest('save_cancel', {token}).catch(() => {});
@@ -1531,15 +3458,16 @@ async function pngPayload(blob) {
     const job = result, stem = job.name.replace(/\.gcode$/i,'');
     const entries = [[job.name,job.blob], ...[...job.sidecars].map(([key,blob]) =>
       [key === '.acm' ? stem + key : `.thumbs/${stem}-${key}.png`,blob])];
-    packing = true; refresh(); setMessage(get('zipStatus'), 'ZIP wird erstellt …');
+    packing = true; refresh(); setBusy(get('zipStatus'), true); setMessage(get('zipStatus'), 'ZIP wird erstellt …');
     try {
       const progress = get('zipProgress');
       updateProgress(progress, 0);
       const blob = await zipFiles(entries, percent => updateProgress(progress, percent));
       download(blob,stem + '.zip');
+      setBusy(get('zipStatus'), false);
       setMessage(get('zipStatus'), 'ZIP erstellt. G-Code, ACM und .thumbs gemeinsam entpacken.');
-    } catch (error) { setMessage(get('zipStatus'), error.message); }
-    finally { packing = false; get('zipProgress').hidden = true; refresh(); }
+    } catch (error) { setBusy(get('zipStatus'), false); setMessage(get('zipStatus'), error.message); }
+    finally { setBusy(get('zipStatus'), false); packing = false; get('zipProgress').hidden = true; refresh(); }
   };
   function isCurrentJob(job, entry) {
     return entry ? batchRows.get(entry.index) === entry && entry.job === job : job === result;
@@ -1557,9 +3485,23 @@ async function pngPayload(blob) {
     refresh();
     get('uploadNo').focus();
   }
+  async function confirmUploadAll() {
+    if (uploadAll.disabled || confirmation) return;
+    await detectHost();
+    const entries = uploadableBatchEntries();
+    if (!entries.length || confirmation) return;
+    const printer = host.value.trim();
+    if (!printer) { setMessage(uploadStatus, 'Gib die Druckeradresse ein.'); return; }
+    confirmation = {entries, printer, mode:networkMode};
+    setMessage(get('uploadPrompt'), `Alle ${entries.length} gefixten Platten nacheinander an ${printer} senden?`);
+    uploadConfirm.hidden = false;
+    refresh();
+    get('uploadNo').focus();
+  }
   upload.onclick = () => confirmUpload(result);
+  uploadAll.onclick = () => confirmUploadAll();
   get('uploadNo').onclick = () => {
-    const button = confirmation?.entry?.button || upload;
+    const button = confirmation?.entries ? uploadAll : (confirmation?.entry?.button || upload);
     confirmation = null;
     uploadConfirm.hidden = true;
     refresh();
@@ -1567,42 +3509,83 @@ async function pngPayload(blob) {
   };
   get('uploadYes').onclick = async () => {
     if (!confirmation) return;
-    const {job, entry, printer, mode} = confirmation;
-    if (!canUpload(job) || !isCurrentJob(job, entry) || printer !== host.value.trim()) return;
+    const {job, entry, entries, printer, mode} = confirmation;
+    if (entries) {
+      if (!entries.length || printer !== host.value.trim()
+        || !entries.every(item => isCurrentJob(item.job, item) && canUpload(item.job))) return;
+    } else if (!canUpload(job) || !isCurrentJob(job, entry) || printer !== host.value.trim()) {
+      return;
+    }
     confirmation = null;
     uploadConfirm.hidden = true;
     uploaded = null;
     printConfirm.hidden = true;
     setMessage(printStatus, '');
     sending = true;
+    showCamera();
     file.disabled = true;
     host.disabled = true;
     firmware.disabled = true;
     refresh();
-    progressLabel = '';
-    showUploadProgress('Upload wird vorbereitet', null);
-    if (entry) setMessage(entry.detail, 'Upload wird vorbereitet');
+    const targets = entries ? entries.map(item => ({job:item.job, entry:item})) : [{job, entry}];
+    const total = targets.length;
+    let done = 0, lastInfo = null, lastTarget = null, activeTarget = null;
+    setBusy(uploadStatus, true);
+    if (entries) setBusy(batchStatus, true);
     try {
-      const info = await sendWithOrca(job, printer, mode);
+      for (let i = 0; i < total; i++) {
+        const target = targets[i];
+        activeTarget = target;
+        progressLabel = '';
+        progressValue = undefined;
+        uploadPrefix = entries ? [`Platte ${target.entry.index}`, ` (${i + 1}/${total}) · `] : null;
+        showUploadProgress('Upload wird vorbereitet', null);
+        if (entries) setMessage(batchStatus, `Platten werden hochgeladen (${i + 1}/${total}) …`);
+        if (target.entry) setMessage(target.entry.detail, 'Upload wird vorbereitet');
+        const info = await sendWithOrca(target.job, printer, mode);
+        done++;
+        lastInfo = info;
+        lastTarget = target;
+        if (target.entry) {
+          target.entry.uploaded = true;
+          setMessage(target.entry.detail, [info.mode === 'stock' ? 'Übertragen – am Drucker prüfen.' : 'Im Druckerspeicher bestätigt.', info.name], ' · ');
+        }
+      }
+      setBusy(uploadStatus, false);
+      setBusy(batchStatus, false);
       updateProgress(uploadProgress, 100);
-      if (info.start_token && info.mode === 'moonraker') uploaded = {job, entry, printer, name:info.name, token:info.start_token};
-      if (entry) setMessage(entry.detail, [info.mode === 'stock' ? 'Übertragen – am Drucker prüfen.' : 'Im Druckerspeicher bestätigt.', info.name], ' · ');
-      setMessage(uploadStatus, info.mode === 'stock'
-        ? `Anycubic LAN meldet Upload erfolgreich: ${info.name}. Datei am Drucker prüfen.`
-        : `Datei im Druckerspeicher bestätigt: ${info.name}. Kein Druck gestartet oder eingeplant.`);
-      if (info.mode === 'stock') setMessage(printStatus, 'Mit Original-Firmware startest du den Druck am Gerät.');
-
-
+      if (entries) {
+        setMessage(batchStatus, `${done} von ${total} Platten hochgeladen.`);
+        setMessage(uploadStatus, lastInfo.mode === 'stock'
+          ? `Anycubic LAN meldet ${done} von ${total} Platten hochgeladen. Dateien am Drucker prüfen.`
+          : `${done} von ${total} Platten im Druckerspeicher bestätigt. Kein Druck gestartet oder eingeplant.`);
+        if (lastInfo.mode === 'stock') setMessage(printStatus, 'Mit Original-Firmware startest du den Druck am Gerät.');
+      } else {
+        if (lastInfo.start_token && lastInfo.mode === 'moonraker') {
+          uploaded = {job:lastTarget.job, entry:lastTarget.entry, printer, name:lastInfo.name, token:lastInfo.start_token};
+        }
+        setMessage(uploadStatus, lastInfo.mode === 'stock'
+          ? `Anycubic LAN meldet Upload erfolgreich: ${lastInfo.name}. Datei am Drucker prüfen.`
+          : `Datei im Druckerspeicher bestätigt: ${lastInfo.name}. Kein Druck gestartet oder eingeplant.`);
+        if (lastInfo.mode === 'stock') setMessage(printStatus, 'Mit Original-Firmware startest du den Druck am Gerät.');
+      }
     } catch (error) {
+      setBusy(uploadStatus, false);
+      setBusy(batchStatus, false);
       uploadProgress.hidden = true;
       if (error.message.includes('Upload gesperrt.')) await probeHost('Druckerstatus');
-      if (entry) setMessage(entry.detail, ['Upload fehlgeschlagen.', error.message]);
+      if (activeTarget?.entry) setMessage(activeTarget.entry.detail, ['Upload fehlgeschlagen.', error.message]);
+      if (entries) setMessage(batchStatus, `${done} von ${total} Platten hochgeladen.`);
       setMessage(uploadStatus, [error.message, 'Prüfe vor einem erneuten Versuch die Dateiliste am Drucker.']);
     } finally {
+      setBusy(uploadStatus, false);
+      setBusy(batchStatus, false);
+      uploadPrefix = null;
       sending = false;
       file.disabled = false;
       host.disabled = false;
       firmware.disabled = false;
+      showCamera(cameraOffline);
       refresh();
     }
   };
@@ -1624,13 +3607,17 @@ async function pngPayload(blob) {
     printConfirm.hidden = true;
     file.disabled = host.disabled = firmware.disabled = true;
     refresh();
+    setBusy(printStatus, true);
     setMessage(printStatus, 'Druckstart wird beim Drucker angefragt …');
     try {
       const name = await orcaRequest('start_print', {token}, 45000);
+      setBusy(printStatus, false);
       setMessage(printStatus, `Moonraker hat den Druckstart für ${name} angenommen.`);
     } catch (error) {
+      setBusy(printStatus, false);
       setMessage(printStatus, error.message);
     } finally {
+      setBusy(printStatus, false);
       starting = false;
       file.disabled = host.disabled = firmware.disabled = false;
       refresh();

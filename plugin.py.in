@@ -6,7 +6,7 @@
 # name = "Kobra 3 Max Fixer Tab"
 # description = "Prüft Kobra-3-Max-G-Code und überträgt korrigierte Kopien per LAN."
 # author = "noweheere"
-# version = "0.5.4"
+# version = "1.1.6"
 # ///
 
 import base64
@@ -18,22 +18,32 @@ import json
 import os
 import re
 import shutil
+import socket
 import threading
+import time
 import uuid
 import zipfile
 import zlib
 from pathlib import Path
-from urllib.parse import urljoin, quote, urlsplit
+from urllib.parse import parse_qs, quote, urljoin, urlsplit
 
 import orca
 
 CHUNK = 512 * 1024
-MAX_UPLOAD = 4 * 1024**3 - 1
-TOP_LIMIT = 3 * 1024**2
+MAX_UPLOAD = 32 * 1024**3
+TOP_LIMIT = 8 * 1024**2
 MAX_LINE = 8 * 1024**2
 SCALES = ('90', '100', '115', '130', '150')
+THEMES = ('system', 'light', 'dark')
+SSDP_GROUP = "239.255.255.250"
+SSDP_PORT = 1900
+SSDP_ADDR = (SSDP_GROUP, SSDP_PORT)
+SSDP_TARGETS = ("ac:3dprinter:fdm", "ssdp:all")
+_PERM_TOUCHED = set()
+_MOONRAKER_PORTS = {}
 export_lock = threading.Lock()
 HTML = __EMBEDDED_HTML__
+ICON_B64 = __EMBEDDED_ICON_B64__
 
 
 def storage():
@@ -61,27 +71,299 @@ def printer_address(value):
     return str(address)
 
 
-def detected_printer():
+def _parse_print_host(value):
+    if not isinstance(value, str):
+        return None
+    raw = value.strip()
+    if not raw:
+        return None
+    address = urlsplit(raw if "://" in raw else "http://" + raw)
+    if (
+        address.scheme != "http" or address.port not in (None, 80, 7125, 18910)
+        or address.username is not None or address.password is not None
+        or address.path not in ("", "/") or address.query or address.fragment
+    ):
+        return None
     try:
-        bundle = orca.host.preset_bundle()
-        preset = bundle.current_printer_preset()
-        if preset.config_value("printer_model") != "Anycubic Kobra 3 Max":
-            return None
-        value = (preset.config_value("print_host") or "").strip()
-        address = urlsplit(value if "://" in value else "http://" + value)
-        if (
-            address.scheme != "http" or address.port not in (None, 80, 18910)
-            or address.username is not None or address.password is not None
-            or address.path not in ("", "/") or address.query or address.fragment
-        ):
-            return None
-        return {"address": printer_address(address.hostname), "preset": preset.name}
-    except (AttributeError, RuntimeError, ValueError):
+        return printer_address(address.hostname)
+    except ValueError:
         return None
 
 
-def read_printer_json(host, port, path):
-    connection = http.client.HTTPConnection(host, port, timeout=2.5)
+def _ensure_host_permission(host, port=80, socktype=socket.SOCK_STREAM):
+    key = (host, port, socktype)
+    if not host or key in _PERM_TOUCHED:
+        return
+    try:
+        socket.getaddrinfo(host, port, socket.AF_INET, socktype)
+        _PERM_TOUCHED.add(key)
+    except PermissionError:
+        raise PermissionError(f"Zugriff auf {host} wurde von Orca blockiert. Berechtigung in Orca erlauben und erneut prüfen.") from None
+    except OSError:
+        pass
+
+
+def _is_kobra3_max_preset(data, name=""):
+    model = str(data.get("printer_model") or "").strip().lower()
+    if model:
+        return model == "anycubic kobra 3 max"
+    inherits = str(data.get("inherits") or "").strip().lower()
+    if "kobra 3 max" in inherits:
+        return True
+    return "kobra 3 max" in name.lower()
+
+
+def _remember_printer(host):
+    try:
+        (storage() / "last_printer.txt").write_text(printer_address(host), encoding="utf-8")
+    except (OSError, ValueError, RuntimeError, AttributeError):
+        pass
+
+
+def _remembered_printer():
+    try:
+        path = storage() / "last_printer.txt"
+        if path.is_file():
+            return printer_address(path.read_text(encoding="utf-8").strip())
+    except (OSError, ValueError, RuntimeError, AttributeError):
+        pass
+    return None
+
+
+def _orca_user_roots():
+    roots = []
+    try:
+        current = storage().resolve()
+        for parent in current.parents:
+            if (parent / "user").is_dir() and (parent / "orca_plugins").is_dir():
+                roots.append(parent)
+                break
+    except (OSError, RuntimeError, AttributeError):
+        pass
+    return roots
+
+
+def _bundle_kobra_presets(bundle):
+    printers = getattr(bundle, "printers", None)
+    if printers is None or not callable(getattr(printers, "size", None)) or not callable(getattr(printers, "preset", None)):
+        return None
+    candidates = []
+    try:
+        count = int(printers.size())
+    except (TypeError, ValueError, RuntimeError, AttributeError):
+        return None
+    for index in range(max(0, count)):
+        try:
+            preset = printers.preset(index)
+            name = str(getattr(preset, "name", "") or "").strip()
+            data = {
+                "printer_model": preset.config_value("printer_model") or "",
+                "inherits": preset.config_value("inherits") or "",
+            }
+            if not _is_kobra3_max_preset(data, name):
+                continue
+            ip = _parse_print_host(preset.config_value("print_host") or "")
+            if not ip:
+                continue
+            is_moonraker = str(preset.config_value("host_type") or "").strip().lower() == "moonraker"
+            candidates.append((is_moonraker, -index, ip, name or "Anycubic Kobra 3 Max"))
+        except (AttributeError, RuntimeError, ValueError, TypeError):
+            continue
+    candidates.sort(key=lambda item: (item[0], item[1]), reverse=True)
+    return [(ip, name) for _, _, ip, name in candidates]
+
+
+def detected_printers(include_files=True):
+    found = []
+    seen_ips = set()
+    bundle = None
+    try:
+        bundle = orca.host.preset_bundle()
+        preset = bundle.current_printer_preset()
+        if preset.config_value("printer_model") == "Anycubic Kobra 3 Max":
+            ip = _parse_print_host(preset.config_value("print_host") or "")
+            if ip:
+                seen_ips.add(ip)
+                found.append({"address": ip, "preset": preset.name})
+    except (AttributeError, RuntimeError, ValueError):
+        pass
+
+    native_presets = _bundle_kobra_presets(bundle) if bundle is not None else None
+    if native_presets is not None:
+        for ip, name in native_presets:
+            if ip not in seen_ips:
+                seen_ips.add(ip)
+                found.append({"address": ip, "preset": name})
+
+    if include_files and native_presets is None:
+        candidates = []
+        for root in _orca_user_roots():
+            try:
+                paths = list((root / "user").glob("*/machine/*.json"))
+            except OSError:
+                continue
+            for path in paths:
+                try:
+                    data = json.loads(path.read_text(encoding="utf-8"))
+                    if not isinstance(data, dict) or not _is_kobra3_max_preset(data, path.stem):
+                        continue
+                    ip = _parse_print_host(data.get("print_host"))
+                    if not ip:
+                        continue
+                    is_moonraker = str(data.get("host_type") or "").lower() == "moonraker"
+                    mtime = path.stat().st_mtime
+                    candidates.append((is_moonraker, mtime, ip, path.stem))
+                except (OSError, ValueError, TypeError):
+                    continue
+        candidates.sort(key=lambda item: (item[0], item[1]), reverse=True)
+        for _, _, ip, name in candidates:
+            if ip not in seen_ips:
+                seen_ips.add(ip)
+                found.append({"address": ip, "preset": name})
+
+    if include_files:
+        remembered = _remembered_printer()
+        if remembered and remembered not in seen_ips:
+            seen_ips.add(remembered)
+            found.append({"address": remembered, "preset": "Zuletzt verwendet"})
+    return found
+
+
+def detected_printer():
+    found = detected_printers()
+    if not found:
+        return None
+    primary = dict(found[0])
+    if len(found) > 1:
+        primary["printers"] = found
+    return primary
+
+
+def _ssdp_local_interface(addr=SSDP_ADDR):
+    probe_sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        probe_sock.connect(addr)
+        ip = probe_sock.getsockname()[0]
+        return ip if ip and ip != "0.0.0.0" else None
+    except PermissionError:
+        raise
+    except OSError:
+        return None
+    finally:
+        probe_sock.close()
+
+
+def _parse_ssdp_kobra3_max(ip, payload):
+    try:
+        clean_ip = printer_address(ip)
+    except ValueError:
+        return None
+    text = payload[:4096].decode("utf-8", "replace")
+    lower = text.lower()
+    if "ac:3dprinter" not in lower and ":18910/" not in lower:
+        return None
+    location = ""
+    for line in text.splitlines()[1:]:
+        name, sep, value = line.partition(":")
+        if sep and name.strip().lower() == "location":
+            location = value.strip()
+            break
+    params = parse_qs(urlsplit(location).query) if location else {}
+    model_id = (params.get("modelId") or [""])[0].strip()
+    model_name = (params.get("modelName") or [""])[0].strip()
+    device_name = (params.get("deviceName") or [""])[0].strip()
+    if model_id and model_id != "20026":
+        return None
+    if not model_id and (model_name or device_name) and "kobra 3 max" not in f"{model_name} {device_name}".lower():
+        return None
+    label = (device_name or model_name or "Anycubic Kobra 3 Max")[:80]
+    return {"address": clean_ip, "preset": label}
+
+
+def _ssdp_discover_kobra3_max(timeout=1.2, addr=SSDP_ADDR):
+    local_ip = _ssdp_local_interface(addr)
+    sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
+    try:
+        try:
+            sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 2)
+        except OSError:
+            pass
+        if local_ip:
+            try:
+                sock.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton(local_ip))
+            except OSError:
+                pass
+        found = []
+        seen = set()
+        for target in SSDP_TARGETS:
+            packet = (
+                f"M-SEARCH * HTTP/1.1\r\n"
+                f"HOST: {SSDP_GROUP}:{SSDP_PORT}\r\n"
+                f"MAN: \"ssdp:discover\"\r\n"
+                f"MX: 1\r\n"
+                f"ST: {target}\r\n\r\n"
+            ).encode("ascii")
+            for attempt in range(2):
+                sock.sendto(packet, addr)
+                if attempt == 0:
+                    time.sleep(0.2)
+            deadline = time.monotonic() + timeout
+            replies = 0
+            while replies < 64 and len(found) < 8:
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    break
+                sock.settimeout(left)
+                try:
+                    data, (ip, _port) = sock.recvfrom(8192)
+                except TimeoutError:
+                    break
+                except OSError:
+                    replies += 1
+                    continue
+                replies += 1
+                if ip in seen:
+                    continue
+                item = _parse_ssdp_kobra3_max(ip, data)
+                if item:
+                    seen.add(item["address"])
+                    found.append(item)
+            if found:
+                break
+        return found
+    finally:
+        sock.close()
+
+
+def scan_lan_printers(preset_printers=None):
+    results = []
+    seen = set()
+    for entry in (detected_printers() if preset_printers is None else preset_printers):
+        address = entry.get("address")
+        if address and address not in seen:
+            seen.add(address)
+            results.append(dict(entry))
+    try:
+        discovered = _ssdp_discover_kobra3_max()
+    except PermissionError as exc:
+        if results:
+            return results
+        raise OSError("LAN-Suche wurde von Orca blockiert. Erlaube 239.255.255.250 oder gib die IP-Adresse manuell ein.") from exc
+    except OSError:
+        discovered = []
+    for item in discovered:
+        if item["address"] not in seen:
+            seen.add(item["address"])
+            results.append(item)
+    return results
+
+
+def moonraker_port(host):
+    return _MOONRAKER_PORTS.get(host, 80)
+
+
+def read_printer_json(host, port, path, timeout=4.0):
+    connection = http.client.HTTPConnection(host, port, timeout=timeout)
     try:
         connection.request("GET", path)
         response = connection.getresponse()
@@ -89,16 +371,45 @@ def read_printer_json(host, port, path):
             return {}
         value = json.loads(response.read(256 * 1024))
         return value if isinstance(value, dict) else {}
+    except PermissionError:
+        raise
     except (OSError, ValueError, http.client.HTTPException):
         return {}
     finally:
         connection.close()
 
 
+def _probe_moonraker_port(host, port, timeout=2.5):
+    connection = http.client.HTTPConnection(host, port, timeout=timeout)
+    try:
+        connection.request("GET", "/server/info")
+        response = connection.getresponse()
+        body = response.read(256 * 1024)
+        if response.status != 200:
+            return False
+        value = json.loads(body)
+        result = value.get("result") if isinstance(value, dict) else None
+        return isinstance(result, dict) and isinstance(result.get("moonraker_version"), str)
+    except PermissionError:
+        raise
+    except (OSError, http.client.HTTPException):
+        return None
+    except ValueError:
+        return False
+    finally:
+        connection.close()
+
+
 def printer_transport(host):
-    moonraker = read_printer_json(host, 80, "/server/info").get("result")
-    if isinstance(moonraker, dict) and isinstance(moonraker.get("moonraker_version"), str):
-        return "moonraker", None
+    preferred = _MOONRAKER_PORTS.get(host, 80)
+    ports = [preferred] + [p for p in (80, 7125) if p != preferred]
+    for index, port in enumerate(ports):
+        found = _probe_moonraker_port(host, port, timeout=2.5 if index == 0 else 2.0)
+        if found is True:
+            _MOONRAKER_PORTS[host] = port
+            return "moonraker", None
+        if found is False and port == 80:
+            break
 
     info = read_printer_json(host, 18910, "/info")
     if str(info.get("modelId")) != "20026":
@@ -120,7 +431,7 @@ def printer_transport(host):
 
 def print_availability(host, mode):
     if mode == "moonraker":
-        data = read_printer_json(host, 80, "/printer/objects/query?print_stats")
+        data = read_printer_json(host, moonraker_port(host), "/printer/objects/query?print_stats")
         try:
             state = data["result"]["status"]["print_stats"]["state"]
         except (KeyError, TypeError):
@@ -139,8 +450,212 @@ def print_availability(host, mode):
     return "unknown"
 
 
-def camera_stream(host):
-    data = read_printer_json(host, 80, "/server/webcams/list").get("result")
+def _clean_number(value, digits=1):
+    if type(value) in (int, float):
+        return round(float(value), digits)
+    return None
+
+
+def _clean_hex_color(value):
+    if isinstance(value, dict):
+        try:
+            r = max(0, min(255, int(value.get("r", 0))))
+            g = max(0, min(255, int(value.get("g", 0))))
+            b = max(0, min(255, int(value.get("b", 0))))
+            return f"#{r:02X}{g:02X}{b:02X}"
+        except (TypeError, ValueError):
+            return None
+    if isinstance(value, str):
+        raw = value.strip().lstrip("#")
+        if re.fullmatch(r"[0-9a-fA-F]{6,8}", raw):
+            return "#" + raw[:6].upper()
+    return None
+
+
+def _clean_job_filename(raw):
+    if not isinstance(raw, str) or not raw.strip():
+        return ""
+    name = raw.replace("\\", "/").rsplit("/", 1)[-1].strip()
+    name = re.sub(r"-[0-9a-fA-F]{32}(?=\.gcode$)", "", name)
+    return name[:120]
+
+
+def _clean_object_name(raw):
+    if not isinstance(raw, str) or not raw.strip():
+        return ""
+    return re.sub(r"_id_\d+_copy_\d+$", "", raw.strip())[:80]
+
+
+def printer_telemetry(host, mode):
+    if mode == "moonraker":
+        port = moonraker_port(host)
+        query = (
+            "/printer/objects/query?"
+            "print_stats&extruder&heater_bed&virtual_sdcard&fan&gcode_move&mmu&exclude_object"
+        )
+        raw = read_printer_json(host, port, query, timeout=4.0)
+        status = (raw.get("result") or {}).get("status") if isinstance(raw, dict) else None
+        if not isinstance(status, dict):
+            return None
+        ps = status.get("print_stats") if isinstance(status.get("print_stats"), dict) else {}
+        ext = status.get("extruder") if isinstance(status.get("extruder"), dict) else {}
+        bed = status.get("heater_bed") if isinstance(status.get("heater_bed"), dict) else {}
+        vsd = status.get("virtual_sdcard") if isinstance(status.get("virtual_sdcard"), dict) else {}
+        fan = status.get("fan") if isinstance(status.get("fan"), dict) else {}
+        gm = status.get("gcode_move") if isinstance(status.get("gcode_move"), dict) else {}
+        mmu = status.get("mmu") if isinstance(status.get("mmu"), dict) else {}
+        exobj = status.get("exclude_object") if isinstance(status.get("exclude_object"), dict) else {}
+
+        state = str(ps.get("state") or "unknown").strip().lower()
+        out = {"state": state, "port": port}
+        if _clean_number(ext.get("temperature")) is not None:
+            ext_info = {
+                "temp": _clean_number(ext.get("temperature"), 1),
+                "target": _clean_number(ext.get("target"), 0) or 0,
+            }
+            if type(ext.get("power")) in (int, float):
+                ext_info["power"] = max(0, min(100, round(float(ext["power"]) * 100)))
+            if type(ext.get("Nozzle_diameter")) in (int, float):
+                ext_info["nozzle"] = round(float(ext["Nozzle_diameter"]), 2)
+            out["extruder"] = ext_info
+        if _clean_number(bed.get("temperature")) is not None:
+            bed_info = {
+                "temp": _clean_number(bed.get("temperature"), 1),
+                "target": _clean_number(bed.get("target"), 0) or 0,
+            }
+            if type(bed.get("power")) in (int, float):
+                bed_info["power"] = max(0, min(100, round(float(bed["power"]) * 100)))
+            out["bed"] = bed_info
+        if type(fan.get("speed")) in (int, float):
+            out["fan"] = max(0, min(100, round(float(fan["speed"]) * 100)))
+        if type(gm.get("speed_factor")) in (int, float):
+            out["speed_factor"] = max(0, round(float(gm["speed_factor"]) * 100))
+        if type(gm.get("extrude_factor")) in (int, float):
+            out["flow_factor"] = max(0, round(float(gm["extrude_factor"]) * 100))
+        pos = gm.get("gcode_position")
+        if isinstance(pos, list) and len(pos) >= 3 and type(pos[2]) in (int, float):
+            out["z"] = round(float(pos[2]), 2)
+
+        filename = _clean_job_filename(ps.get("filename") or vsd.get("file_path") or "")
+        if filename and state in ("printing", "paused", "complete", "cancelled", "error"):
+            info = ps.get("info") if isinstance(ps.get("info"), dict) else {}
+            layer = info.get("current_layer") if type(info.get("current_layer")) is int else vsd.get("current_layer")
+            total_layers = info.get("total_layer") if type(info.get("total_layer")) is int else vsd.get("total_layer")
+            prog_raw = vsd.get("progress")
+            progress = max(0.0, min(100.0, round(float(prog_raw) * 100.0, 1))) if type(prog_raw) in (int, float) else None
+            if progress is None and type(layer) is int and type(total_layers) is int and total_layers > 0:
+                progress = max(0.0, min(100.0, round(layer * 100.0 / total_layers, 1)))
+            elapsed = round(float(ps["print_duration"])) if type(ps.get("print_duration")) in (int, float) else None
+            remaining = None
+            for key in ("time_left", "remain_time"):
+                val = vsd.get(key)
+                if type(val) in (int, float) and val > 0:
+                    remaining = round(float(val))
+                    break
+            if remaining is None and state in ("printing", "paused") and elapsed and progress and 2.0 <= progress < 100.0:
+                remaining = round(elapsed * (100.0 - progress) / progress)
+            job = {"filename": filename}
+            if progress is not None:
+                job["progress"] = progress
+            if type(layer) is int and type(total_layers) is int and total_layers > 0:
+                job["layer"] = max(0, layer)
+                job["total_layers"] = total_layers
+            if elapsed is not None and elapsed >= 0:
+                job["elapsed"] = elapsed
+            if remaining is not None and remaining >= 0 and state in ("printing", "paused"):
+                job["remaining"] = remaining
+            if type(ps.get("filament_used")) in (int, float) and ps["filament_used"] > 0:
+                job["filament_m"] = round(float(ps["filament_used"]) / 1000.0, 2)
+            cur_obj = _clean_object_name(exobj.get("current_object"))
+            if cur_obj:
+                job["current_object"] = cur_obj
+            raw_colors = vsd.get("extruder_colour")
+            if isinstance(raw_colors, list):
+                colors = [c for c in (_clean_hex_color(item) for item in raw_colors[:8]) if c]
+                if colors:
+                    job["colors"] = colors
+            if isinstance(vsd.get("filament_type"), str) and vsd["filament_type"].strip():
+                mats = list(dict.fromkeys(m.strip() for m in vsd["filament_type"].split(";") if m.strip()))
+                if mats:
+                    job["materials"] = ", ".join(mats[:4])[:48]
+            out["job"] = job
+
+        if mmu.get("enabled") is True:
+            gate_status = mmu.get("gate_status") if isinstance(mmu.get("gate_status"), list) else []
+            gate_mat = mmu.get("gate_material") if isinstance(mmu.get("gate_material"), list) else []
+            gate_col = mmu.get("gate_color") if isinstance(mmu.get("gate_color"), list) else []
+            gate_name = mmu.get("gate_filament_name") if isinstance(mmu.get("gate_filament_name"), list) else []
+            active_tool = mmu.get("tool") if type(mmu.get("tool")) is int else -1
+            count = min(8, max(len(gate_status), len(gate_mat), len(gate_col)))
+            slots = []
+            for idx in range(count):
+                loaded = bool(gate_status[idx]) if idx < len(gate_status) else False
+                mat = str(gate_mat[idx]).strip()[:16] if idx < len(gate_mat) and gate_mat[idx] else ""
+                col = _clean_hex_color(gate_col[idx]) if idx < len(gate_col) else None
+                fname = str(gate_name[idx]).strip()[:48] if idx < len(gate_name) and gate_name[idx] else mat
+                slots.append({
+                    "slot": idx + 1,
+                    "active": idx == active_tool,
+                    "loaded": loaded,
+                    "material": mat or "?",
+                    "color": col or "#94A3B8",
+                    "name": fname,
+                })
+            ace = {"tool": active_tool, "slots": slots}
+            af = mmu.get("active_filament") if isinstance(mmu.get("active_filament"), dict) else {}
+            if isinstance(mmu.get("filament"), str) and mmu["filament"].strip():
+                ace["filament"] = mmu["filament"].strip()[:60]
+            elif isinstance(af.get("material"), str) and af["material"].strip():
+                ace["filament"] = af["material"].strip()[:60]
+            if _clean_hex_color(af.get("color")):
+                ace["color"] = _clean_hex_color(af.get("color"))
+            if slots or "filament" in ace:
+                out["ace"] = ace
+        return out
+
+    if mode in ("stock", "stock_offline"):
+        info = read_printer_json(host, 18910, "/info", timeout=3.0)
+        if str(info.get("modelId")) != "20026":
+            return None
+        raw_state = str(info.get("state") or "").strip().lower()
+        state = "printing" if (raw_state == "busy" or isinstance(info.get("project"), dict)) else (
+            "standby" if raw_state == "free" else "unknown"
+        )
+        out = {
+            "state": state,
+            "ctrl_type": str(info.get("ctrlType") or "").strip().lower()[:16],
+        }
+        model = str(info.get("deviceName") or info.get("modelName") or "").strip()[:60]
+        if model:
+            out["model"] = model
+        proj = info.get("project")
+        if isinstance(proj, dict):
+            job = {}
+            fname = _clean_job_filename(proj.get("filename") or proj.get("name") or "")
+            if fname:
+                job["filename"] = fname
+            if type(proj.get("progress")) in (int, float):
+                job["progress"] = max(0.0, min(100.0, round(float(proj["progress"]), 1)))
+            if job:
+                out["job"] = job
+        return out
+    return None
+
+
+def _camera_url(host, raw):
+    if not isinstance(raw, str) or not raw:
+        return None
+    try:
+        url = urlsplit(urljoin(f"http://{host}/", raw))
+        if url.scheme == "http" and url.hostname == host and url.username is None and url.password is None:
+            return url._replace(fragment="").geturl()
+    except ValueError:
+        return None
+    return None
+
+
+def camera_urls(host):
+    data = read_printer_json(host, moonraker_port(host), "/server/webcams/list").get("result")
     cameras = data.get("webcams") if isinstance(data, dict) else None
     if isinstance(cameras, list):
         for camera in cameras:
@@ -148,51 +663,199 @@ def camera_stream(host):
                 continue
             if camera.get("service") not in ("mjpegstreamer", "mjpegstreamer-adaptive"):
                 continue
-            stream = camera.get("stream_url")
-            if not isinstance(stream, str) or not stream:
-                continue
-            try:
-                url = urlsplit(urljoin(f"http://{host}/", stream))
-                if url.scheme == "http" and url.hostname == host and url.username is None and url.password is None:
-                    return url._replace(fragment="").geturl()
-            except ValueError:
-                continue
-    return None
+            stream = _camera_url(host, camera.get("stream_url"))
+            snapshot = _camera_url(host, camera.get("snapshot_url"))
+            if stream or snapshot:
+                return stream, snapshot
+    return None, None
 
 
-def upload_fingerprint(stream, limit):
+def camera_stream(host):
+    return camera_urls(host)[0]
+
+
+RANGE_VERIFY_THRESHOLD = 16 * 1024 * 1024
+RANGE_SLICE_BYTES = 64 * 1024
+
+
+def upload_fingerprint(stream, limit, progress=None):
     digest = hashlib.sha256()
     size = 0
     tools = None
+    last_percent = -1
     while line := stream.readline(MAX_LINE + 1):
         next_size = size + len(line)
         if next_size > limit or len(line) > MAX_LINE:
             raise OSError("Die Datei konnte am Drucker nicht eindeutig bestätigt werden.")
         body = line.rstrip(b"\r\n")
-        if match := re.fullmatch(rb"; referenced_tools = ([0-9]+(?:,[0-9]+)*)", body):
-            tools = match[1]
+        if body.startswith(b"; referenced_tools = "):
+            match = re.fullmatch(rb"; referenced_tools = ([0-9]+(?:,[0-9]+)*)", body)
+            if match:
+                tools = match[1]
+            else:
+                digest.update(body)
+                digest.update(b"\n" if line.endswith(b"\n") else b"")
         elif not (size == 0 and body == b"; processed by MmuAcePatcher"):
             digest.update(body)
             digest.update(b"\n" if line.endswith(b"\n") else b"")
         size = next_size
+        if progress and limit > 0:
+            percent = min(100, size * 100 // limit)
+            if percent >= last_percent + 2 or percent == 100:
+                progress("verify", percent)
+                last_percent = percent
     return size, digest.hexdigest(), tools
 
 
-def confirm_moonraker_copy(connection, path, remote, metadata):
+def _extract_referenced_tools(chunk):
+    tools = None
+    for line in chunk.splitlines():
+        body = line.rstrip(b"\r\n")
+        if body.startswith(b"; referenced_tools = "):
+            match = re.fullmatch(rb"; referenced_tools = ([0-9]+(?:,[0-9]+)*)", body)
+            if match:
+                tools = match[1]
+    return tools
+
+
+def _strip_verify_lines(chunk, strip_ace_prefix=False):
+    out = []
+    first = True
+    for line in chunk.splitlines(keepends=True):
+        body = line.rstrip(b"\r\n")
+        if first and strip_ace_prefix and body == b"; processed by MmuAcePatcher":
+            first = False
+            continue
+        first = False
+        if body.startswith(b"; referenced_tools = ") and re.fullmatch(rb"; referenced_tools = ([0-9]+(?:,[0-9]+)*)", body):
+            continue
+        out.append(body + (b"\n" if line.endswith(b"\n") else b""))
+    return b"".join(out)
+
+
+def _read_remote_range(host, remote_path, start, end):
+    connection = http.client.HTTPConnection(host, moonraker_port(host), timeout=30)
+    try:
+        connection.request("GET", remote_path, headers={"Range": f"bytes={start}-{end}"})
+        response = connection.getresponse()
+        data = response.read(end - start + 2)
+        if response.status != 206 or len(data) != (end - start + 1):
+            return None
+        return data
+    except (OSError, http.client.HTTPException):
+        return None
+    finally:
+        connection.close()
+
+
+def moonraker_stored_info(host, remote, reported_size=None):
+    remote_path = "/server/files/gcodes/" + quote(remote)
+    port = moonraker_port(host)
+    connection = http.client.HTTPConnection(host, port, timeout=15)
+    try:
+        connection.request("HEAD", remote_path)
+        response = connection.getresponse()
+        response.read()
+        if response.status == 200:
+            length = response.getheader("Content-Length")
+            if length and length.isdigit():
+                accept_ranges = "bytes" in (response.getheader("Accept-Ranges") or "").lower()
+                return int(length), accept_ranges
+    except (OSError, http.client.HTTPException):
+        pass
+    finally:
+        connection.close()
+
+    metadata = read_printer_json(host, port, f"/server/files/metadata?filename={quote(remote)}").get("result")
+    if isinstance(metadata, dict) and metadata.get("filename") == remote and type(metadata.get("size")) is int:
+        return metadata["size"], False
+    if type(reported_size) is int and reported_size > 0:
+        return reported_size, False
+    return None, False
+
+
+def _confirm_range_slices(host, path, remote, expected, stored_size, progress=None):
+    remote_path = "/server/files/gcodes/" + quote(remote)
+    slice_len = min(RANGE_SLICE_BYTES, expected, stored_size)
+    if slice_len < 1024:
+        return False
+
+    remote_head = _read_remote_range(host, remote_path, 0, slice_len - 1)
+    if remote_head is None:
+        return False
+    if progress:
+        progress("verify", 33)
+
+    with path.open("rb") as source:
+        local_head = source.read(slice_len)
+        ace_prefix_len = 0
+        for candidate in (b"; processed by MmuAcePatcher\r\n", b"; processed by MmuAcePatcher\n"):
+            if remote_head.startswith(candidate) and not local_head.startswith(candidate):
+                ace_prefix_len = len(candidate)
+                break
+        if _strip_verify_lines(remote_head[ace_prefix_len:])[:slice_len // 2] != _strip_verify_lines(local_head)[:slice_len // 2]:
+            raise OSError("Der Drucker hat andere Dateidaten gespeichert als der Fixer gesendet hat.")
+
+        mid_local = max(0, (expected // 2) - (slice_len // 2))
+        mid_remote = mid_local + ace_prefix_len
+        if mid_remote + slice_len <= stored_size:
+            remote_mid = _read_remote_range(host, remote_path, mid_remote, mid_remote + slice_len - 1)
+            if remote_mid is None:
+                return False
+            if progress:
+                progress("verify", 66)
+            source.seek(mid_local)
+            local_mid = source.read(slice_len)
+            # Compare normalized interior (skip partial first/last line boundaries)
+            local_norm = local_mid.replace(b"\r\n", b"\n")
+            remote_norm = remote_mid.replace(b"\r\n", b"\n")
+            if local_norm[256:-256] != remote_norm[256:-256]:
+                raise OSError("Der Drucker hat andere Dateidaten gespeichert als der Fixer gesendet hat.")
+
+        tail_start_remote = max(0, stored_size - slice_len)
+        remote_tail = _read_remote_range(host, remote_path, tail_start_remote, stored_size - 1)
+        if remote_tail is None:
+            return False
+        source.seek(max(0, expected - slice_len))
+        local_tail = source.read(slice_len)
+        local_tools = _extract_referenced_tools(local_tail)
+        remote_tools = _extract_referenced_tools(remote_tail)
+        if local_tools is not None and remote_tools != local_tools:
+            raise OSError("Der Drucker hat andere Dateidaten gespeichert als der Fixer gesendet hat.")
+        local_tail_body = _strip_verify_lines(local_tail)
+        remote_tail_body = _strip_verify_lines(remote_tail)
+        overlap = min(len(local_tail_body), len(remote_tail_body), slice_len // 2)
+        if overlap > 0 and local_tail_body[-overlap:] != remote_tail_body[-overlap:]:
+            raise OSError("Der Drucker hat andere Dateidaten gespeichert als der Fixer gesendet hat.")
+    if progress:
+        progress("verify", 100)
+    return True
+
+
+def confirm_moonraker_copy(host, path, remote, stored_size, accepts_ranges=False, progress=None):
     expected = path.stat().st_size
-    size = metadata.get("size")
-    if metadata.get("filename") != remote or type(size) is not int or not 0 < size <= min(MAX_UPLOAD, expected + 8192):
+    if type(stored_size) is not int or not 0 < stored_size <= min(MAX_UPLOAD, expected + 8192):
         raise OSError("Die Datei konnte am Drucker nicht eindeutig bestätigt werden.")
+    if stored_size > RANGE_VERIFY_THRESHOLD and accepts_ranges:
+        if _confirm_range_slices(host, path, remote, expected, stored_size, progress):
+            return stored_size
     with path.open("rb") as source:
         _, fixed_digest, fixed_tools = upload_fingerprint(source, expected)
-    connection.request("GET", "/server/files/gcodes/" + quote(remote))
-    response = connection.getresponse()
-    if response.status != 200:
-        raise OSError("Die Datei konnte am Drucker nicht eindeutig bestätigt werden.")
-    actual, remote_digest, remote_tools = upload_fingerprint(response, size)
-    if actual != size or remote_digest != fixed_digest or (fixed_tools is not None and remote_tools != fixed_tools):
+    connection = http.client.HTTPConnection(host, moonraker_port(host), timeout=180)
+    try:
+        connection.request("GET", "/server/files/gcodes/" + quote(remote))
+        response = connection.getresponse()
+        if response.status != 200:
+            raise OSError("Die Datei konnte am Drucker nicht eindeutig bestätigt werden.")
+        stream_progress = progress if stored_size > 1024 * 1024 else None
+        actual, remote_digest, remote_tools = upload_fingerprint(response, stored_size, stream_progress)
+    except http.client.HTTPException:
+        raise OSError("Die Druckerverbindung endete vor der Upload-Bestätigung.") from None
+    finally:
+        connection.close()
+    if actual != stored_size or remote_digest != fixed_digest or (fixed_tools is not None and remote_tools != fixed_tools):
         raise OSError("Der Drucker hat andere Dateidaten gespeichert als der Fixer gesendet hat.")
-    return size
+    return stored_size
 
 
 def start_uploaded_print(host, name, size):
@@ -201,10 +864,10 @@ def start_uploaded_print(host, name, size):
         raise OSError("Der erkannte Drucker oder Übertragungsweg hat sich geändert. Bitte Verbindung erneut prüfen.")
     if print_availability(host, mode) != "ready":
         raise OSError("Der Drucker ist belegt oder sein Status konnte nicht bestätigt werden.")
-    metadata = read_printer_json(host, 80, f"/server/files/metadata?filename={quote(name)}").get("result", {})
-    if metadata.get("filename") != name or metadata.get("size") != size:
+    stored_size, _ = moonraker_stored_info(host, name)
+    if stored_size != size:
         raise OSError("Die bestätigte Datei hat sich am Drucker geändert.")
-    connection = http.client.HTTPConnection(host, 80, timeout=30)
+    connection = http.client.HTTPConnection(host, moonraker_port(host), timeout=30)
     try:
         connection.request("POST", f"/printer/print/start?filename={quote(name)}")
         response = connection.getresponse()
@@ -227,7 +890,7 @@ def printer_upload(path, filename, host, expected, progress):
     boundary = uuid.uuid4().hex
     size = path.stat().st_size
     if mode == "moonraker":
-        port, endpoint, field = 80, "/server/files/upload", "file"
+        port, endpoint, field = moonraker_port(host), "/server/files/upload", "file"
         fields = {"root": "gcodes", "print": "false"}
     else:
         port, field = 18910, "gcode"
@@ -297,23 +960,23 @@ def printer_upload(path, filename, host, expected, progress):
             or data.get("print_queued") is not False
         ):
             raise OSError("Upload nicht eindeutig bestätigt. Bitte Dateiliste und Druckstatus prüfen.")
-        progress("verify", None)
-        connection.request("GET", f"/server/files/metadata?filename={quote(remote)}")
-        response = connection.getresponse()
-        metadata = json.loads(response.read(1024 * 1024)).get("result", {})
-        if response.status != 200 or not isinstance(metadata, dict):
-            raise OSError("Die Datei konnte am Drucker nicht eindeutig bestätigt werden.")
-        verified_size = confirm_moonraker_copy(connection, path, remote, metadata)
-        return {"name": remote, "mode": mode, "size": verified_size}
+        reported_size = data["item"]["size"]
     except http.client.HTTPException:
         raise OSError("Die Druckerverbindung endete vor der Upload-Bestätigung.") from None
     finally:
         connection.close()
 
+    progress("verify", None)
+    stored_size, accepts_ranges = moonraker_stored_info(host, remote, reported_size)
+    if stored_size is None:
+        raise OSError("Die Datei konnte am Drucker nicht eindeutig bestätigt werden.")
+    verified_size = confirm_moonraker_copy(host, path, remote, stored_size, accepts_ranges, progress)
+    return {"name": remote, "mode": mode, "size": verified_size}
+
 
 def current_mcp():
     for port in range(13618, 13628):
-        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=0.35)
+        connection = http.client.HTTPConnection("127.0.0.1", port, timeout=1.5)
         try:
             connection.request("GET", "/mcp")
             response = connection.getresponse()
@@ -328,6 +991,8 @@ def current_mcp():
                 and identity["instance_id"]
             ):
                 return identity
+        except PermissionError:
+            raise ValueError("Lokaler Orca-Zugriff (127.0.0.1) wurde blockiert. Berechtigung in Orca erlauben und erneut klicken.") from None
         except (OSError, ValueError, AttributeError, http.client.HTTPException):
             continue
         finally:
@@ -335,17 +1000,136 @@ def current_mcp():
     return None
 
 
+def _clean_object_stem(raw):
+    text = str(raw or "").strip()
+    if not text:
+        return ""
+    text = re.sub(r"\s+id:\d+\s+copy\s+\d+$", "", text, flags=re.I)
+    text = re.sub(r"_id_\d+_copy_\d+$", "", text, flags=re.I)
+    text = re.sub(r"\.(?:stl|3mf|obj|step|stp|amf|gcode)$", "", text, flags=re.I)
+    text = re.sub(r'[\\/:*?"<>|]+', "_", text)
+    text = re.sub(r"\s+", " ", text).strip(" ._-")
+    if not text or re.fullmatch(r"(?:wipe|prime)[_\s-]*tower", text, re.I):
+        return ""
+    return text[:60].strip()
+
+
+def _mcp_largest_objects_by_plate(instance):
+    result = {}
+    if not isinstance(instance, dict) or not instance.get("port") or not instance.get("instance_id"):
+        return result
+    request = {
+        "jsonrpc": "2.0", "id": 2, "method": "tools/call",
+        "params": {"name": "get_scene_info", "arguments": {},
+                   "_meta": {"orcamcp/instance": instance["instance_id"]}},
+    }
+    connection = http.client.HTTPConnection("127.0.0.1", int(instance["port"]), timeout=4.0)
+    try:
+        connection.request("POST", "/mcp", json.dumps(request), {"Content-Type": "application/json"})
+        response = connection.getresponse()
+        if response.status != 200:
+            return result
+        payload = json.loads(response.read(4 * 1024 * 1024))
+        res = payload.get("result") or {}
+        scene = res.get("structuredContent") or json.loads((res.get("content") or [{}])[0].get("text", "{}"))
+        for pl in scene.get("plates") or []:
+            try:
+                plate_num = int(pl.get("plate_index", 0)) + 1
+            except (TypeError, ValueError):
+                continue
+            best_name, best_score = "", -1.0
+            for obj in pl.get("model_objects") or []:
+                stem = _clean_object_stem(obj.get("name"))
+                if not stem:
+                    continue
+                bbox = obj.get("bounding_box") or {}
+                sx = max(0.0, float(bbox.get("size_x") or 0.0))
+                sy = max(0.0, float(bbox.get("size_y") or 0.0))
+                sz = max(0.0, float(bbox.get("size_z") or 0.0))
+                score = sx * sy * sz if sz > 0 else sx * sy
+                if score > best_score:
+                    best_score, best_name = score, stem
+            if best_name:
+                result[plate_num] = best_name
+    except (OSError, ValueError, TypeError, KeyError, http.client.HTTPException):
+        return result
+    finally:
+        connection.close()
+    return result
+
+
+def _archive_largest_object(sliced, plate, gcode_path=None):
+    counts = {}
+    if gcode_path is not None:
+        try:
+            cur = ""
+            with gcode_path.open("rb") as handle:
+                for raw in handle:
+                    b0 = raw[:1]
+                    if b0 == b";":
+                        if raw.startswith(b"; printing object "):
+                            cur = _clean_object_stem(raw[18:].decode("utf-8", "replace"))
+                        elif raw.startswith(b"; stop printing object"):
+                            cur = ""
+                    elif b0 == b"G" and cur:
+                        counts[cur] = counts.get(cur, 0) + 1
+        except OSError:
+            pass
+    if counts:
+        return max(counts.items(), key=lambda kv: kv[1])[0]
+    meta_name = f"Metadata/plate_{plate}.json"
+    if sliced is not None and meta_name in sliced.namelist():
+        try:
+            meta = json.loads(sliced.read(meta_name).decode("utf-8", "replace"))
+            best_name, best_area = "", -1.0
+            for obj in meta.get("bbox_objects") or []:
+                stem = _clean_object_stem(obj.get("name"))
+                if not stem:
+                    continue
+                area = float(obj.get("area") or 0.0)
+                if area > best_area:
+                    best_area, best_name = area, stem
+            if best_name:
+                return best_name
+        except (ValueError, TypeError, KeyError):
+            pass
+    return ""
+
+
+def _is_untitled_project(project_name):
+    proj = str(project_name or "").strip()
+    return (
+        not proj
+        or bool(re.fullmatch(r"(?:untitled|unbenannt|orca)(?:[-_\s]+(?:platte|plate)(?:[-_\s]*\d+)?)?", proj, re.I))
+    )
+
+
+def _plate_export_name(project_name, plate, largest_object=""):
+    proj = str(project_name or "").strip()
+    obj = _clean_object_stem(largest_object)
+    if obj and _is_untitled_project(proj):
+        return checked_name(f"{obj}-{plate}.gcode")
+    candidate = f"{proj or f'Platte-{plate}'}-Platte-{plate}.gcode"
+    if obj:
+        m = re.match(r"^(?:untitled|unbenannt|orca)[-_\s]+(?:platte|plate)[-_\s]*(.+)$", candidate, re.I)
+        if m:
+            return checked_name(f"{obj}-{m[1]}")
+    return checked_name(candidate)
+
+
 def export_current_plate(folder, instance, all_plates=False):
     revision = uuid.uuid4().hex
     archive = folder / f"{revision}.gcode.3mf"
     gcode = folder / f"{revision}.gcode"
     top = folder / f"{revision}.png"
+    project_name = (instance.get("project") or {}).get("name") or ""
+    largest_by_plate = _mcp_largest_objects_by_plate(instance) if _is_untitled_project(project_name) else {}
     request = {
         "jsonrpc": "2.0", "id": 1, "method": "tools/call",
         "params": {"name": "export_gcode", "arguments": {"output_path": str(archive), **({"all_plates": True} if all_plates else {})},
                    "_meta": {"orcamcp/instance": instance["instance_id"]}}
     }
-    connection = http.client.HTTPConnection("127.0.0.1", int(instance["port"]), timeout=180)
+    connection = http.client.HTTPConnection("127.0.0.1", int(instance["port"]), timeout=600)
     complete = False
     try:
         connection.request("POST", "/mcp", json.dumps(request), {"Content-Type": "application/json"})
@@ -356,7 +1140,7 @@ def export_current_plate(folder, instance, all_plates=False):
         if response.status != 200 or answer.get("status") != "success":
             raise ValueError(answer.get("message") or payload.get("error", {}).get("message") or "Aktuelle Platte konnte nicht exportiert werden.")
         if all_plates:
-            info = cache_project(folder, archive, revision, (instance.get("project") or {}).get("name") or "Orca")
+            info = cache_project(folder, archive, revision, project_name or "Orca", largest_by_plate)
             complete = True
             return info
         with zipfile.ZipFile(archive) as sliced:
@@ -369,9 +1153,9 @@ def export_current_plate(folder, instance, all_plates=False):
             picture = f"Metadata/top_{plate}.png"
             if picture in sliced.namelist() and 0 < sliced.getinfo(picture).file_size <= CHUNK:
                 top.write_bytes(sliced.read(picture))
-        project = (instance.get("project") or {}).get("name") or f"Platte-{plate}"
-        name = checked_name(f"{project}-Platte-{plate}.gcode")
-        info = {"name": name, "size": gcode.stat().st_size, "revision": revision, "plate": plate, "top": top.exists()}
+            largest_obj = (largest_by_plate.get(plate) or _archive_largest_object(sliced, plate, gcode)) if _is_untitled_project(project_name) else ""
+        name = _plate_export_name(project_name, plate, largest_obj)
+        info = {"name": name, "size": gcode.stat().st_size, "revision": revision, "plate": plate, "top": top.exists(), "source": "mcp"}
         with export_lock:
             manifest = folder / "recent.json"
             previous = json.loads(manifest.read_text(encoding="utf-8")).get("revision") if manifest.exists() else None
@@ -392,11 +1176,12 @@ def export_current_plate(folder, instance, all_plates=False):
             (folder / f"{revision}.json").unlink(missing_ok=True)
 
 
-def cache_project(folder, archive, revision, name):
+def cache_project(folder, archive, revision, name, largest_by_plate=None):
     manifest = folder / "project.json"
     files = []
     plates = []
     total = 0
+    largest_by_plate = largest_by_plate or {}
     try:
         with zipfile.ZipFile(archive) as sliced:
             available = {}
@@ -407,10 +1192,7 @@ def cache_project(folder, archive, revision, name):
                     if plate in available or not 0 < entry.file_size <= MAX_UPLOAD:
                         raise ValueError("Das Orca-Paket enthält ungültige Plattendaten.")
                     available[plate] = entry
-            if not available or len(available) > 100:
-                raise ValueError("Das Orca-Paket enthält ungültige Plattendaten.")
-            total = sum(entry.file_size for entry in available.values())
-            if total > MAX_UPLOAD:
+            if not available or len(available) > 256:
                 raise ValueError("Das Orca-Paket enthält ungültige Plattendaten.")
             for plate, entry in sorted(available.items()):
                 target = folder / f"{revision}-{plate}.gcode"
@@ -423,7 +1205,8 @@ def cache_project(folder, archive, revision, name):
                     top = target.with_suffix(".png")
                     files.append(top)
                     top.write_bytes(sliced.read(picture))
-                plates.append({"plate": plate, "name": checked_name(f"{name}-Platte-{plate}.gcode"), "size": entry.file_size,
+                largest_obj = (largest_by_plate.get(plate) or _archive_largest_object(sliced, plate, target)) if _is_untitled_project(name) else ""
+                plates.append({"plate": plate, "name": _plate_export_name(name, plate, largest_obj), "size": entry.file_size,
                                "top": has_top})
         info = {"revision": revision, "plates": plates}
         with export_lock:
@@ -499,6 +1282,48 @@ def copy_export(source, target):
         raise
 
 
+def _snapshot_export_to_storage(source_path, output_name, is_cancelled):
+    """Read-only snapshot of an exported G-code file into private plugin storage.
+
+    Never modifies source_path; stores a copy and metadata exclusively inside
+    orca.host.plugin.storage() so the Fixer tab can inspect it afterwards.
+    """
+    source = Path(source_path)
+    output = output_name or source.name
+    if output.lower().endswith(".gcode.3mf"):
+        output = output[:-4]
+    name = checked_name(output)
+    folder = storage()
+    revision = uuid.uuid4().hex
+    stage = folder / f"{revision}.part"
+    info_stage = stage.with_suffix(".json")
+    try:
+        with source.open("rb") as original, stage.open("xb") as snapshot:
+            shutil.copyfileobj(original, snapshot, CHUNK)
+        if is_cancelled():
+            return False
+        payload = json.dumps({
+            "name": name, "size": stage.stat().st_size, "revision": revision, "source": "file"
+        }).encode("utf-8")
+        with export_lock:
+            info = folder / "recent.json"
+            previous = None
+            if info.exists():
+                previous = json.loads(info.read_text(encoding="utf-8")).get("revision")
+            recent = folder / f"{revision}.gcode"
+            with info_stage.open("xb") as meta:
+                meta.write(payload)
+            stage.replace(recent)
+            info_stage.replace(info)
+            if isinstance(previous, str) and re.fullmatch(r"[a-f0-9]{32}", previous):
+                for suffix in (".gcode", ".png"):
+                    (folder / f"{previous}{suffix}").unlink(missing_ok=True)
+        return True
+    finally:
+        stage.unlink(missing_ok=True)
+        info_stage.unlink(missing_ok=True)
+
+
 class KobraExport(orca.slicing.SlicingPipelineCapabilityBase):
     def get_name(self):
         return "Kobra-Export an Fixer übergeben"
@@ -510,42 +1335,13 @@ class KobraExport(orca.slicing.SlicingPipelineCapabilityBase):
             return orca.ExecutionResult.skipped()
         if not ctx.gcode_path:
             return orca.ExecutionResult.skipped()
-        stage = None
         try:
-            source = Path(ctx.gcode_path)
-            output = ctx.output_name or source.name
-            if output.lower().endswith(".gcode.3mf"):
-                output = output[:-4]
-            name = checked_name(output)
-            folder = storage()
-            revision = uuid.uuid4().hex
-            stage = folder / f"{revision}.part"
-            with source.open("rb") as original, stage.open("xb") as snapshot:
-                shutil.copyfileobj(original, snapshot, CHUNK)
-            if ctx.cancelled():
+            saved = _snapshot_export_to_storage(ctx.gcode_path, ctx.output_name, ctx.cancelled)
+            if not saved:
                 return orca.ExecutionResult.skipped()
-            info_stage = stage.with_suffix(".json")
-            with export_lock:
-                info = folder / "recent.json"
-                previous = None
-                if info.exists():
-                    previous = json.loads(info.read_text(encoding="utf-8")).get("revision")
-                recent = folder / f"{revision}.gcode"
-                info_stage.write_text(json.dumps({
-                    "name": name, "size": stage.stat().st_size, "revision": revision
-                }), encoding="utf-8")
-                stage.replace(recent)
-                info_stage.replace(info)
-                if isinstance(previous, str) and re.fullmatch(r"[a-f0-9]{32}", previous):
-                    for suffix in (".gcode", ".png"):
-                        (folder / f"{previous}{suffix}").unlink(missing_ok=True)
             return orca.ExecutionResult.success("Export im Kobra-Fixer verfügbar.")
         except (OSError, ValueError, RuntimeError) as error:
             return orca.ExecutionResult.failure(orca.PluginResult.RecoverableError, str(error))
-        finally:
-            if stage is not None:
-                stage.unlink(missing_ok=True)
-                stage.with_suffix(".json").unlink(missing_ok=True)
 
 
 def inflate_top(encoded, size):
@@ -574,10 +1370,23 @@ class KobraPage(orca.pages.PagesPluginCapabilityBase):
         self.sending = False
         self.exporting = False
         self.starting = False
+        self.scanning = False
         self.uploaded = None
 
     def get_name(self):
         return "Kobra-Fixer"
+
+    def get_icon(self):
+        try:
+            raw = base64.b64decode(ICON_B64)
+            folder = storage()
+            folder.mkdir(parents=True, exist_ok=True)
+            icon_path = folder / "kobra-fixer-icon.png"
+            if not icon_path.is_file() or icon_path.read_bytes() != raw:
+                icon_path.write_bytes(raw)
+            return str(icon_path)
+        except (OSError, ValueError, RuntimeError):
+            return ""
 
     def get_ui(self):
         return HTML
@@ -590,7 +1399,7 @@ class KobraPage(orca.pages.PagesPluginCapabilityBase):
                 return None
             info = json.loads(info_path.read_text(encoding="utf-8"))
             if data["type"] == "recent":
-                return info
+                return info if info.get("source") == "file" else None
             if data["type"] == "top":
                 revision = info["revision"]
                 if revision != data.get("revision") or not re.fullmatch(r"[a-f0-9]{32}", revision) or not info.get("top"):
@@ -680,13 +1489,17 @@ class KobraPage(orca.pages.PagesPluginCapabilityBase):
         identifier = data["id"]
         try:
             action = data["type"]
-            if action in ("get_language", "set_language", "get_scale", "set_scale"):
+            if action in ("get_language", "set_language", "get_scale", "set_scale", "get_theme", "set_theme"):
                 _, setting = action.split("_", 1)
                 path = storage() / f"{setting}.txt"
                 if action.startswith("get_"):
                     result = path.read_text(encoding="utf-8").strip() if path.is_file() else None
                 else:
-                    key, choices = ("scale", SCALES) if setting == "scale" else ("locale", ("de", "en", "uk", "pl", "fr", "es"))
+                    key, choices = {
+                        "scale": ("scale", SCALES),
+                        "theme": ("theme", THEMES),
+                        "language": ("locale", ("de", "en", "uk", "pl", "fr", "es")),
+                    }[setting]
                     result = data.get(key)
                     if result not in choices:
                         raise ValueError("Unbekannte Aktion.")
@@ -695,8 +1508,21 @@ class KobraPage(orca.pages.PagesPluginCapabilityBase):
                 result = inflate_top(data.get("bytes"), data.get("size"))
             elif action == "printer":
                 result = detected_printer()
+            elif action == "scan_printers":
+                if self.scanning:
+                    raise ValueError("Eine Druckersuche läuft bereits.")
+                preset_printers = detected_printers()
+                _ensure_host_permission(SSDP_GROUP, SSDP_PORT, socket.SOCK_DGRAM)
+                self.scanning = True
+                try:
+                    threading.Thread(target=self._scan_printers, args=(identifier, preset_printers), daemon=True).start()
+                except Exception:
+                    self.scanning = False
+                    raise
+                return
             elif action == "probe":
                 host = printer_address(data.get("printer"))
+                _ensure_host_permission(host, 80)
                 threading.Thread(target=self._probe, args=(identifier, host), daemon=True).start()
                 return
             elif action in ("recent", "read", "top"):
@@ -722,6 +1548,7 @@ class KobraPage(orca.pages.PagesPluginCapabilityBase):
                 uploaded = self.uploaded
                 if self.starting or self.sending or not uploaded or data.get("token") != uploaded["token"]:
                     raise ValueError("Zuerst die gefixte Datei erfolgreich hochladen.")
+                _ensure_host_permission(uploaded["host"], 80)
                 self.starting = True
                 self.uploaded = None
                 try:
@@ -734,6 +1561,7 @@ class KobraPage(orca.pages.PagesPluginCapabilityBase):
                 job = self.pending
                 if not job or data.get("token") != job["token"] or job["written"] != job["size"]:
                     raise ValueError("Die Datei wurde unvollständig an Orca übergeben.")
+                _ensure_host_permission(job["printer"], 80)
                 self.sending = True
                 try:
                     threading.Thread(target=self._send, args=(identifier, job), daemon=True).start()
@@ -758,12 +1586,31 @@ class KobraPage(orca.pages.PagesPluginCapabilityBase):
             self.exporting = False
         self.post_message({"id": identifier, **reply})
 
+    def _scan_printers(self, identifier, preset_printers=None):
+        try:
+            reply = {"result": scan_lan_printers(preset_printers)}
+        except (OSError, ValueError) as error:
+            reply = {"error": str(error)}
+        finally:
+            self.scanning = False
+        self.post_message({"id": identifier, **reply})
+
     def _probe(self, identifier, host):
         try:
             mode, _ = printer_transport(host)
+            if mode in ("moonraker", "stock", "stock_offline"):
+                _remember_printer(host)
             availability = print_availability(host, mode)
-            camera = camera_stream(host) if mode == "moonraker" and availability == "busy" else None
-            self.post_message({"id": identifier, "result": {"mode": mode, "availability": availability, "camera": camera}})
+            telemetry = printer_telemetry(host, mode)
+            camera, camera_snapshot = camera_urls(host) if mode == "moonraker" else (None, None)
+            result = {"mode": mode, "availability": availability, "camera": camera}
+            if camera_snapshot:
+                result["camera_snapshot"] = camera_snapshot
+            if telemetry:
+                result["telemetry"] = telemetry
+            self.post_message({"id": identifier, "result": result})
+        except PermissionError:
+            self.post_message({"id": identifier, "error": f"Zugriff auf {host} wurde von Orca blockiert. Berechtigung in Orca erlauben und erneut prüfen."})
         except (OSError, ValueError):
             self.post_message({"id": identifier, "error": "Druckerantwort konnte nicht geprüft werden."})
 
@@ -800,9 +1647,35 @@ class KobraPage(orca.pages.PagesPluginCapabilityBase):
         self.post_message({"id": identifier, **reply})
 
 
+def _declare_permissions():
+    req = getattr(orca, "request_permissions", None)
+    if not callable(req):
+        return
+    network = ["http://127.0.0.1", "http://" + SSDP_GROUP]
+    try:
+        for entry in detected_printers(include_files=False):
+            origin = f"http://{entry['address']}"
+            if origin not in network:
+                network.append(origin)
+        remembered = _remembered_printer()
+        if remembered:
+            origin = f"http://{remembered}"
+            if origin not in network:
+                network.append(origin)
+    except Exception:
+        pass
+    try:
+        req(threading=True, network=network)
+    except TypeError:
+        try:
+            req(threading=True, network_http=network)
+        except TypeError:
+            req(threading=True)
+
+
 @orca.plugin
 class KobraFixer(orca.base):
     def register_capabilities(self):
         orca.register_capability(KobraPage)
         orca.register_capability(KobraExport)
-        orca.request_permissions(threading=True)
+        _declare_permissions()
