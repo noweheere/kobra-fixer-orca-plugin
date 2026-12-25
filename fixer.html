@@ -354,66 +354,67 @@ async function inspect(file, active = () => true, update = () => {}) {
   let headerEnd, headerStart, firstThumbBlock, lastThumbBlock, thumbnail, aceMarker, gcode = false, inConfigBlock = false;
   let currentObject = '';
   let newline = '\n', row = 0;
-  for await (const line of fileLines(file)) {
-    if (++row % 100000 === 0) {
-      if (!active()) throw Error('Prüfung abgebrochen.');
-      update(Math.floor(line.start * 100 / file.size));
-      await new Promise(resolve => setTimeout(resolve, 0));
-    }
-    let prefix = line.start === 0 ? bom : 0;
-    while (line.bytes[prefix] === 32 || line.bytes[prefix] === 9) prefix++;
-    const bytes = line.bytes.subarray(prefix);
-    const first = bytes[0];
-    if (first === 71 || first === 77) {
+
+  const processLine = (bytes, start, end, absStart) => {
+    row++;
+    let prefix = absStart === 0 ? bom : 0;
+    while (start + prefix < end && (bytes[start + prefix] === 32 || bytes[start + prefix] === 9)) prefix++;
+    const linePos = start + prefix;
+    if (linePos >= end) return;
+    const first = bytes[linePos];
+    if (first === 71) {
       gcode = true;
-      if (first === 71 && currentObject) objectActivity.set(currentObject, (objectActivity.get(currentObject) || 0) + 1);
+      if (currentObject) objectActivity.set(currentObject, (objectActivity.get(currentObject) || 0) + 1);
+      return;
     }
-    if (![59, 69, 77, 84].includes(first)) continue;
-    const head = decoder.decode(bytes.subarray(0, 96));
-    if (first === 59 && !thumbnail && !inConfigBlock && !interested.test(head)) continue;
-    if (first === 69 && !/^EXCLUDE_OBJECT_(?:DEFINE|START|END)\b/.test(head)) continue;
-    if (first === 77 && !/^MMU_CHANGE_TOOL(?:_STANDALONE)?\s/.test(head)) continue;
-    if (first === 84 && !/^T\d+(?:\s|;|$)/.test(head)) continue;
-    const full = decoder.decode(bytes);
+    if (first === 77) gcode = true;
+    if (first !== 59 && first !== 69 && first !== 77 && first !== 84) return;
+    const headEnd = Math.min(end, linePos + 96);
+    const head = decoder.decode(bytes.subarray(linePos, headEnd));
+    if (first === 59 && !thumbnail && !inConfigBlock && !interested.test(head)) return;
+    if (first === 69 && !/^EXCLUDE_OBJECT_(?:DEFINE|START|END)\b/.test(head)) return;
+    if (first === 77 && !/^MMU_CHANGE_TOOL(?:_STANDALONE)?\s/.test(head)) return;
+    if (first === 84 && !/^T\d+(?:\s|;|$)/.test(head)) return;
+    const full = decoder.decode(bytes.subarray(linePos, end));
     const text = full.replace(/\r?\n$/, '');
     const eol = full.slice(text.length);
-    const record = {start:line.start + prefix, end:line.end, text, eol, row};
-    if (text === '; HEADER_BLOCK_START' && (line.start === 0 || aceMarker?.end === line.start)) { headerStart = record; newline = eol || newline; }
+    const record = {start:absStart + prefix, end:absStart + (end - start), text, eol, row};
+    if (text === '; HEADER_BLOCK_START' && (absStart === 0 || aceMarker?.end === absStart)) { headerStart = record; newline = eol || newline; }
     if (text === '; HEADER_BLOCK_END' && headerStart && !headerEnd) headerEnd = record;
-    if (text === '; CONFIG_BLOCK_START') { inConfigBlock = true; continue; }
-    if (text === '; CONFIG_BLOCK_END') { inConfigBlock = false; continue; }
+    if (text === '; CONFIG_BLOCK_START') { inConfigBlock = true; return; }
+    if (text === '; CONFIG_BLOCK_END') { inConfigBlock = false; return; }
     if (text === '; THUMBNAIL_BLOCK_START') firstThumbBlock ??= record;
     if (text === '; THUMBNAIL_BLOCK_END') lastThumbBlock = record;
     const thumbStart = /^; thumbnail begin (\d+x\d+) (\d+)( top)?$/.exec(text);
     if (thumbStart) {
       thumbnail = {size:thumbStart[1], length:Number(thumbStart[2]), top:!!thumbStart[3], data:[], chars:0, start:record.start};
-      continue;
+      return;
     }
     if (thumbnail) {
       if (text === '; thumbnail end') {
         thumbnail.end = record.end;
         if (thumbnail.chars === thumbnail.length) thumbnails.push(thumbnail);
         thumbnail = null;
-        continue;
+        return;
       }
       const base64 = /^; ([\w+/=]+)$/.exec(text);
       if (base64 && thumbnail.chars + base64[1].length <= 4 * 1024 * 1024) {
         thumbnail.data.push(base64[1]); thumbnail.chars += base64[1].length;
-        continue;
+        return;
       }
       thumbnail = null;
     }
     if (/^;[ \t]*printing object /i.test(text)) {
       currentObject = text.replace(/^;[ \t]*printing object /i, '').trim();
-      continue;
+      return;
     }
     if (/^;[ \t]*stop printing object\b/i.test(text)) {
       currentObject = '';
-      continue;
+      return;
     }
     if (/^EXCLUDE_OBJECT_END\b/.test(text)) {
       currentObject = '';
-      continue;
+      return;
     }
     const object = /^EXCLUDE_OBJECT_(DEFINE|START) NAME=("[^"]+"|[^\s;]+)/.exec(text);
     if (object) {
@@ -441,12 +442,12 @@ async function inspect(file, active = () => true, update = () => {}) {
     const field = /^;[ \t]*([^:=]+?)[ \t]*([:=])[ \t]*(.*)$/.exec(text);
     const key = field && field[1].trim();
     if (key && (rejected.has(key) || key === 'bed_temperature_formula' && field[3].trim() === 'by_first_filament') && field[2] === '=') {
-      edits.push({...record, start:line.start === 0 ? bom : line.start, value:''});
+      edits.push({...record, start:absStart === 0 ? bom : absStart, value:''});
       if (!removed.has(key)) removed.set(key, {count:0, examples:[]});
       const entry = removed.get(key);
       entry.count++;
       if (entry.examples.length < 10) entry.examples.push({line:row, text});
-      continue;
+      return;
     }
     if (inConfigBlock && key && field[2] === '=') {
       configRecords.push({...record, key, value:field[3]});
@@ -456,7 +457,32 @@ async function inspect(file, active = () => true, update = () => {}) {
       if (!fields.has(id)) fields.set(id, []);
       fields.get(id).push({...record, value:field ? field[3] : text});
     }
+  };
+
+  const SCAN_CHUNK = 4 * 1024 * 1024;
+  let offset = 0, pending = new Uint8Array(), lastYield = 0;
+  for (let pos = 0; pos < file.size; pos += SCAN_CHUNK) {
+    if (!active()) throw Error('Prüfung abgebrochen.');
+    const chunk = new Uint8Array(await file.slice(pos, pos + SCAN_CHUNK).arrayBuffer());
+    if (chunk.includes(0)) throw Error('Binärdatei erkannt. Bitte exportierten G-Code auswählen.');
+    const bytes = pending.length ? new Uint8Array(pending.length + chunk.length) : chunk;
+    if (pending.length) { bytes.set(pending); bytes.set(chunk, pending.length); }
+    let start = 0, end;
+    while ((end = bytes.indexOf(10, start)) !== -1) {
+      processLine(bytes, start, end + 1, offset + start);
+      start = end + 1;
+    }
+    pending = start < bytes.length ? bytes.slice(start) : new Uint8Array();
+    if (pending.length > 8 * 1024 * 1024) throw Error('Eine G-Code-Zeile ist länger als 8 MiB.');
+    offset += start;
+    update(Math.min(99, Math.floor(offset * 100 / file.size)));
+    if (pos - lastYield >= SCAN_CHUNK) {
+      lastYield = pos;
+      await new Promise(resolve => setTimeout(resolve, 0));
+    }
   }
+  if (pending.length) processLine(pending, 0, pending.length, offset);
+  update(100);
   if (!gcode) throw Error('Keine Druckbefehle gefunden.');
   const models = fields.get('printer_model=') || [];
   if (models.some(record => !/^(?:Anycubic )?Kobra 3 Max$/i.test(record.value.trim()))) {
@@ -1568,12 +1594,14 @@ async function pngPayload(blob) {
     return new Blob([Uint8Array.from(atob(decoded), c => c.charCodeAt(0))], {type:'image/png'});
   }
 
+  const BRIDGE_CHUNK = 4 * 1024 * 1024;
+
   async function sendWithOrca(job, printer, mode) {
     const token = await orcaRequest('begin', {name:job.name, size:job.blob.size, printer, mode});
     try {
       showUploadProgress('Orca übernimmt die Datei', 0);
-      for (let offset = 0; offset < job.blob.size; offset += 512 * 1024) {
-        const slice = job.blob.slice(offset, offset + 512 * 1024);
+      for (let offset = 0; offset < job.blob.size; offset += BRIDGE_CHUNK) {
+        const slice = job.blob.slice(offset, offset + BRIDGE_CHUNK);
         const {base64} = await pngPayload(slice);
         const count = await orcaRequest('chunk', {token, bytes:base64});
         if (count !== offset + slice.size) throw Error('Orca hat den Dateiabschnitt nicht bestätigt.');
@@ -3081,12 +3109,12 @@ async function pngPayload(blob) {
   async function fromBridge(info, viaProject, active, update) {
     const parts = [];
     const key = {revision:info.revision, plate:info.plate};
-    for (let offset = 0; offset < info.size; offset += 512 * 1024) {
+    for (let offset = 0; offset < info.size; offset += BRIDGE_CHUNK) {
       if (!active()) return null;
       update(Math.floor(offset / info.size * 100));
       const encoded = await orcaRequest(viaProject ? 'project_read' : 'read', {...key, offset});
       const bytes = base64ToBytes(encoded);
-      if (bytes.length !== Math.min(512 * 1024, info.size - offset)) throw Error('Der Orca-Export wurde unvollständig gelesen.');
+      if (bytes.length !== Math.min(BRIDGE_CHUNK, info.size - offset)) throw Error('Der Orca-Export wurde unvollständig gelesen.');
       parts.push(bytes);
     }
     if (!active()) return null;
@@ -3246,9 +3274,13 @@ async function pngPayload(blob) {
         setMessage(batchStatus, `Platten werden korrigiert (${batchRows.size}/${total}) …`);
         refresh();
         try {
-          const loaded = await bundle.read(index, () => true, () => {});
+          const loaded = await bundle.read(index, () => true, pct => {
+            if (pct > 0 && pct < 100) setMessage(detail, `Wird geladen (${pct} %) …`);
+          });
           if (!loaded) throw Error('Der Orca-Export wurde unvollständig gelesen.');
-          const data = loaded.inspected || (loaded.inspected = await inspect(loaded.file));
+          const data = loaded.inspected || (loaded.inspected = await inspect(loaded.file, () => true, pct => {
+            if (pct > 0 && pct < 100) setMessage(detail, `Wird geprüft (${pct} %) …`);
+          }));
           const images = await imageOptions(data, null, loaded.top, null, stockOnly);
           entry.job = repair(data, {...images, plate:index, stockOnly, mode});
           repaired++;
@@ -3434,8 +3466,8 @@ async function pngPayload(blob) {
       let token;
       try {
         token = await orcaRequest('save_begin', {target, size:job.blob.size});
-        for (let offset = 0; offset < job.blob.size; offset += 512 * 1024) {
-          const {base64} = await pngPayload(job.blob.slice(offset, offset + 512 * 1024));
+        for (let offset = 0; offset < job.blob.size; offset += BRIDGE_CHUNK) {
+          const {base64} = await pngPayload(job.blob.slice(offset, offset + BRIDGE_CHUNK));
           await orcaRequest('save_chunk', {token, bytes:base64});
         }
         const name = await orcaRequest('save_finish', {token}, 600000);

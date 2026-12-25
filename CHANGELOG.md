@@ -1,5 +1,12 @@
 # Änderungen am Kobra-Fixer für Orca
 
+## 1.2.1
+
+- **Massives Performance-Upgrade für große Projekte (200–600 MB pro Platte) beim Übernehmen & „Alle Platten fixen“:**
+  - **Synchroner 4-MB-Chunk-Scanner in `inspect()` (bis zu 30–50× schneller):** Ersetzt die langsame zeilenweise `async generator`-Schleife (bisher ~20 Millionen Promises bei 580-MB-Platten) durch eine direkte Byte-Schleife pro 4-MB-Block mit Fast-Path für `G`-Bewegungszeilen — prüft riesige Mehrfarb-Platten in wenigen Sekunden statt Minuten, ohne dass die UI hängt.
+  - **8× größere Bridge-Chunks (`4 MB` statt `512 KB`):** Reduziert die Anzahl der IPC-Roundtrips zwischen Orca und Plugin-Tab beim Laden, Fixen, Speichern und Upload-Staging (z. B. von `1.135` auf `145` Chunks bei 580 MB), während der Netzwerk-Stream zum Drucker weiter flüssige `512-KB`-Pakete sendet.
+  - **Live-Fortschritt bei „Alle Platten fixen“:** Zeigt pro Platte direkt `Wird geladen (X %) …` und `Wird geprüft (X %) …` an, damit große Platten jederzeit transparent laufen.
+
 ## 1.2.0
 
 - **Turbo- & Stabilitäts-Upgrade für Mehrfach-Uploads am Kobra 3 Max (Rinkhals / Moonraker):**

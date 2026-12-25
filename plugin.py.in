@@ -6,7 +6,7 @@
 # name = "Kobra 3 Max Fixer Tab"
 # description = "Prüft Kobra-3-Max-G-Code und überträgt korrigierte Kopien per LAN."
 # author = "noweheere"
-# version = "1.2.0"
+# version = "1.2.1"
 # ///
 
 import base64
@@ -30,7 +30,8 @@ from urllib.parse import parse_qs, quote, urljoin, urlsplit
 
 import orca
 
-CHUNK = 512 * 1024
+CHUNK = 4 * 1024 * 1024
+NET_CHUNK = 512 * 1024
 MAX_UPLOAD = 32 * 1024**3
 TOP_LIMIT = 8 * 1024**2
 MAX_LINE = 8 * 1024**2
@@ -979,7 +980,7 @@ def printer_upload(path, filename, host, expected, progress):
         connection.send(start)
         sent, last_percent = 0, -1
         with path.open("rb") as stream:
-            for chunk in iter(lambda: stream.read(CHUNK), b""):
+            for chunk in iter(lambda: stream.read(NET_CHUNK), b""):
                 connection.send(chunk)
                 sent += len(chunk)
                 percent = sent * 100 // size
