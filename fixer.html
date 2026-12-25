@@ -806,12 +806,13 @@ function assemble(data, options = {}) {
       fixes.push(`Verwendete Werkzeuge eingetragen: ${finalTools.map(tool => 'T' + tool).join(', ')}.`);
     }
   }
+  if (!options.stockOnly && (options.mapping || finalTools.length) && !data.aceMarker) {
+    // Prepend the MmuAcePatcher marker when Kobra-Fixer already wrote referenced_tools,
+    // so Rinkhals's mmu_ace_metadata.py skips full multi-minute rewrites on the 1-core printer CPU.
+    const offset = data.bom;
+    insert(offset, '; processed by MmuAcePatcher' + newline);
+  }
   if (options.mapping) {
-    if (!data.aceMarker) {
-      // The printer's historical ACE exports put the marker before the Orca header.
-      const offset = data.bom;
-      insert(offset, '; processed by MmuAcePatcher' + newline);
-    }
     sidecars.set('.acm', new Blob([JSON.stringify({use_ams:true,ams_box_mapping:options.mapping}, null, 2) + '\n'],
       {type:'application/json'}));
     fixes.push('ACE-Zuordnung und referenzierte Werkzeuge eingetragen.');
@@ -1609,7 +1610,7 @@ async function pngPayload(blob) {
       }
       return await orcaRequest('finish', {token}, 1800000, ({stage, percent}) => {
         const labels = {detect:'Verbindung und Firmware werden geprüft', check_status:'Druckerstatus wird geprüft', transfer:'Datei wird an den Drucker übertragen',
-          response:'Warte auf die Antwort des Druckers', verify:'Datei wird vom Drucker zurückgelesen und geprüft'};
+          response:'Warte auf die Antwort des Druckers', processing:'Drucker verarbeitet Datei (Moonraker Metadata)', verify:'Datei wird vom Drucker zurückgelesen und geprüft'};
         showUploadProgress(labels[stage] || 'Upload läuft', percent);
       });
     } catch (error) {

@@ -6,7 +6,7 @@
 # name = "Kobra 3 Max Fixer Tab"
 # description = "Prüft Kobra-3-Max-G-Code und überträgt korrigierte Kopien per LAN."
 # author = "noweheere"
-# version = "1.2.1"
+# version = "1.2.2"
 # ///
 
 import base64
@@ -968,7 +968,7 @@ def printer_upload(path, filename, host, expected, progress):
         raise OSError("Druckerstatus nicht bestätigt. Upload gesperrt.")
     if mode == "moonraker":
         _check_moonraker_disk_space(host, port, size)
-    connection = http.client.HTTPConnection(host, port, timeout=300)
+    connection = http.client.HTTPConnection(host, port, timeout=600)
     try:
         connection.putrequest("POST", endpoint)
         connection.putheader("Content-Type", f"multipart/form-data; boundary={boundary}")
@@ -989,7 +989,20 @@ def printer_upload(path, filename, host, expected, progress):
                     last_percent = percent
         connection.send(end)
         progress("response", None)
-        response = connection.getresponse()
+        response_done = threading.Event()
+        if mode == "moonraker":
+            def _watch_response():
+                if response_done.wait(6.0):
+                    return
+                while not response_done.is_set():
+                    progress("processing", None)
+                    if response_done.wait(6.0):
+                        return
+            threading.Thread(target=_watch_response, daemon=True).start()
+        try:
+            response = connection.getresponse()
+        finally:
+            response_done.set()
         payload = response.read(1024 * 1024)
         if mode == "stock":
             if response.status != 200:

@@ -1,5 +1,11 @@
 # Änderungen am Kobra-Fixer für Orca
 
+## 1.2.2
+
+- **Kein minutenlanges Hängen mehr bei „Warte auf die Antwort des Druckers …“ (Rinkhals / Moonraker):**
+  - **Skippt das langsame `mmu_ace_metadata.py`-Umschreiben am Drucker:** Im Rinkhals-/Moonraker-Modus setzt Kobra-Fixer jetzt direkt `; processed by MmuAcePatcher` an den Dateianfang, sobald `; referenced_tools = …` bereits vom Fixer eingetragen wurde. Dadurch schreibt Rinkhals' 1-Kern-Drucker-CPU riesige 200–600-MB-Dateien nach dem Upload nicht mehr 5+ Minuten lang komplett um (bisher Timeouts + Endlos-Retries + Blockade des Folge-Uploads) und antwortet nach wenigen Sekunden.
+  - **Längeres Antwort-Timeout (`600 s`) & Statusmeldung:** Falls Moonraker noch eine ältere Datei indiziert, zeigt der Fortschritt nach 6 Sekunden transparent *„Drucker verarbeitet Datei (Moonraker Metadata) …“* statt still zu warten.
+
 ## 1.2.1
 
 - **Massives Performance-Upgrade für große Projekte (200–600 MB pro Platte) beim Übernehmen & „Alle Platten fixen“:**
