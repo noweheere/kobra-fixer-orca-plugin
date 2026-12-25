@@ -6,7 +6,7 @@
 # name = "Kobra 3 Max Fixer Tab"
 # description = "Prüft Kobra-3-Max-G-Code und überträgt korrigierte Kopien per LAN."
 # author = "noweheere"
-# version = "1.1.9"
+# version = "1.2.0"
 # ///
 
 import base64
@@ -363,6 +363,14 @@ def moonraker_port(host):
     return _MOONRAKER_PORTS.get(host, 80)
 
 
+def moonraker_upload_port(host):
+    port = moonraker_port(host)
+    if port == 80:
+        if _probe_moonraker_port(host, 7125, timeout=1.0) is True:
+            return 7125
+    return port
+
+
 def read_printer_json(host, port, path, timeout=4.0):
     connection = http.client.HTTPConnection(host, port, timeout=timeout)
     try:
@@ -675,8 +683,11 @@ def camera_stream(host):
     return camera_urls(host)[0]
 
 
-RANGE_VERIFY_THRESHOLD = 16 * 1024 * 1024
+RANGE_VERIFY_THRESHOLD = 1 * 1024 * 1024
 RANGE_SLICE_BYTES = 64 * 1024
+_DISK_RESERVE_BYTES = 32 * 1024 * 1024
+_BREATH_MIN_FILE_BYTES = 15 * 1024 * 1024
+_BREATH_MIN_AVAIL_KB = 45 * 1024
 
 
 def upload_fingerprint(stream, limit, progress=None):
@@ -734,40 +745,82 @@ def _strip_verify_lines(chunk, strip_ace_prefix=False):
     return b"".join(out)
 
 
-def _read_remote_range(host, remote_path, start, end):
-    connection = http.client.HTTPConnection(host, moonraker_port(host), timeout=30)
-    try:
-        connection.request("GET", remote_path, headers={"Range": f"bytes={start}-{end}"})
-        response = connection.getresponse()
-        data = response.read(end - start + 2)
-        if response.status != 206 or len(data) != (end - start + 1):
-            return None
-        return data
-    except (OSError, http.client.HTTPException):
-        return None
-    finally:
-        connection.close()
+def _read_remote_range(host, remote_path, start, end, port=None):
+    target_port = moonraker_port(host) if port is None else port
+    for attempt in range(2):
+        connection = http.client.HTTPConnection(host, target_port, timeout=30)
+        try:
+            connection.request(
+                "GET",
+                remote_path,
+                headers={"Range": f"bytes={start}-{end}", "Connection": "close"},
+            )
+            response = connection.getresponse()
+            data = response.read(end - start + 2)
+            if response.status == 206 and len(data) == (end - start + 1):
+                return data
+        except (OSError, http.client.HTTPException):
+            pass
+        finally:
+            connection.close()
+        if attempt == 0:
+            time.sleep(0.8)
+    return None
 
 
-def moonraker_stored_info(host, remote, reported_size=None):
+def _check_moonraker_disk_space(host, port, required_bytes):
+    info = read_printer_json(host, port, "/server/files/directory?path=gcodes", timeout=4.0)
+    disk = (info.get("result") or {}).get("disk_usage") if isinstance(info, dict) else None
+    if isinstance(disk, dict) and type(disk.get("free")) in (int, float):
+        free = int(disk["free"])
+        if free < required_bytes + _DISK_RESERVE_BYTES:
+            free_mb = max(0, free // (1024 * 1024))
+            need_mb = max(1, (required_bytes + _DISK_RESERVE_BYTES) // (1024 * 1024))
+            raise OSError(
+                f"Zu wenig freier Speicher auf dem Drucker ({free_mb} MB frei, ca. {need_mb} MB benötigt). Bitte alte Dateien am Drucker löschen."
+            )
+
+
+def _wait_moonraker_breath(host, port, file_size, max_wait=20.0):
+    if file_size < _BREATH_MIN_FILE_BYTES:
+        return
+    deadline = time.monotonic() + max_wait
+    # Give Rinkhals metadata.py / MmuAcePatcher a brief moment to settle RAM on 1-core / 217 MB printers.
+    time.sleep(1.5)
+    while time.monotonic() < deadline:
+        stats = read_printer_json(host, port, "/machine/proc_stats", timeout=3.0)
+        res = stats.get("result") if isinstance(stats, dict) else None
+        if not isinstance(res, dict):
+            return
+        mem = res.get("system_memory")
+        avail = mem.get("available") if isinstance(mem, dict) else None
+        if type(avail) in (int, float) and avail >= _BREATH_MIN_AVAIL_KB:
+            return
+        time.sleep(2.0)
+
+
+def moonraker_stored_info(host, remote, reported_size=None, port=None):
     remote_path = "/server/files/gcodes/" + quote(remote)
-    port = moonraker_port(host)
-    connection = http.client.HTTPConnection(host, port, timeout=15)
-    try:
-        connection.request("HEAD", remote_path)
-        response = connection.getresponse()
-        response.read()
-        if response.status == 200:
-            length = response.getheader("Content-Length")
-            if length and length.isdigit():
-                accept_ranges = "bytes" in (response.getheader("Accept-Ranges") or "").lower()
-                return int(length), accept_ranges
-    except (OSError, http.client.HTTPException):
-        pass
-    finally:
-        connection.close()
+    target_port = moonraker_port(host) if port is None else port
+    for attempt in range(2):
+        connection = http.client.HTTPConnection(host, target_port, timeout=15)
+        try:
+            connection.request("HEAD", remote_path, headers={"Connection": "close"})
+            response = connection.getresponse()
+            response.read()
+            if response.status == 200:
+                length = response.getheader("Content-Length")
+                if length and length.isdigit():
+                    accept_ranges = "bytes" in (response.getheader("Accept-Ranges") or "").lower()
+                    return int(length), accept_ranges
+        except (OSError, http.client.HTTPException):
+            pass
+        finally:
+            connection.close()
+        if attempt == 0:
+            time.sleep(0.5)
 
-    metadata = read_printer_json(host, port, f"/server/files/metadata?filename={quote(remote)}").get("result")
+    metadata = read_printer_json(host, target_port, f"/server/files/metadata?filename={quote(remote)}").get("result")
     if isinstance(metadata, dict) and metadata.get("filename") == remote and type(metadata.get("size")) is int:
         return metadata["size"], False
     if type(reported_size) is int and reported_size > 0:
@@ -775,13 +828,13 @@ def moonraker_stored_info(host, remote, reported_size=None):
     return None, False
 
 
-def _confirm_range_slices(host, path, remote, expected, stored_size, progress=None):
+def _confirm_range_slices(host, path, remote, expected, stored_size, progress=None, port=None):
     remote_path = "/server/files/gcodes/" + quote(remote)
     slice_len = min(RANGE_SLICE_BYTES, expected, stored_size)
     if slice_len < 1024:
         return False
 
-    remote_head = _read_remote_range(host, remote_path, 0, slice_len - 1)
+    remote_head = _read_remote_range(host, remote_path, 0, slice_len - 1, port=port)
     if remote_head is None:
         return False
     if progress:
@@ -800,7 +853,7 @@ def _confirm_range_slices(host, path, remote, expected, stored_size, progress=No
         mid_local = max(0, (expected // 2) - (slice_len // 2))
         mid_remote = mid_local + ace_prefix_len
         if mid_remote + slice_len <= stored_size:
-            remote_mid = _read_remote_range(host, remote_path, mid_remote, mid_remote + slice_len - 1)
+            remote_mid = _read_remote_range(host, remote_path, mid_remote, mid_remote + slice_len - 1, port=port)
             if remote_mid is None:
                 return False
             if progress:
@@ -814,7 +867,7 @@ def _confirm_range_slices(host, path, remote, expected, stored_size, progress=No
                 raise OSError("Der Drucker hat andere Dateidaten gespeichert als der Fixer gesendet hat.")
 
         tail_start_remote = max(0, stored_size - slice_len)
-        remote_tail = _read_remote_range(host, remote_path, tail_start_remote, stored_size - 1)
+        remote_tail = _read_remote_range(host, remote_path, tail_start_remote, stored_size - 1, port=port)
         if remote_tail is None:
             return False
         source.seek(max(0, expected - slice_len))
@@ -833,18 +886,19 @@ def _confirm_range_slices(host, path, remote, expected, stored_size, progress=No
     return True
 
 
-def confirm_moonraker_copy(host, path, remote, stored_size, accepts_ranges=False, progress=None):
+def confirm_moonraker_copy(host, path, remote, stored_size, accepts_ranges=False, progress=None, port=None):
+    target_port = moonraker_port(host) if port is None else port
     expected = path.stat().st_size
     if type(stored_size) is not int or not 0 < stored_size <= min(MAX_UPLOAD, expected + 8192):
         raise OSError("Die Datei konnte am Drucker nicht eindeutig bestätigt werden.")
     if stored_size > RANGE_VERIFY_THRESHOLD and accepts_ranges:
-        if _confirm_range_slices(host, path, remote, expected, stored_size, progress):
+        if _confirm_range_slices(host, path, remote, expected, stored_size, progress, port=target_port):
             return stored_size
     with path.open("rb") as source:
         _, fixed_digest, fixed_tools = upload_fingerprint(source, expected)
-    connection = http.client.HTTPConnection(host, moonraker_port(host), timeout=180)
+    connection = http.client.HTTPConnection(host, target_port, timeout=180)
     try:
-        connection.request("GET", "/server/files/gcodes/" + quote(remote))
+        connection.request("GET", "/server/files/gcodes/" + quote(remote), headers={"Connection": "close"})
         response = connection.getresponse()
         if response.status != 200:
             raise OSError("Die Datei konnte am Drucker nicht eindeutig bestätigt werden.")
@@ -891,7 +945,7 @@ def printer_upload(path, filename, host, expected, progress):
     boundary = uuid.uuid4().hex
     size = path.stat().st_size
     if mode == "moonraker":
-        port, endpoint, field = moonraker_port(host), "/server/files/upload", "file"
+        port, endpoint, field = moonraker_upload_port(host), "/server/files/upload", "file"
         fields = {"root": "gcodes", "print": "false"}
     else:
         port, field = 18910, "gcode"
@@ -911,11 +965,14 @@ def printer_upload(path, filename, host, expected, progress):
         raise OSError("Drucker beschäftigt. Upload gesperrt.")
     if availability != "ready":
         raise OSError("Druckerstatus nicht bestätigt. Upload gesperrt.")
-    connection = http.client.HTTPConnection(host, port, timeout=180)
+    if mode == "moonraker":
+        _check_moonraker_disk_space(host, port, size)
+    connection = http.client.HTTPConnection(host, port, timeout=300)
     try:
         connection.putrequest("POST", endpoint)
         connection.putheader("Content-Type", f"multipart/form-data; boundary={boundary}")
         connection.putheader("Content-Length", str(len(start) + size + len(end)))
+        connection.putheader("Connection", "close")
         if mode == "stock":
             connection.putheader("X-File-Length", str(size))
         connection.endheaders()
@@ -968,10 +1025,11 @@ def printer_upload(path, filename, host, expected, progress):
         connection.close()
 
     progress("verify", None)
-    stored_size, accepts_ranges = moonraker_stored_info(host, remote, reported_size)
+    stored_size, accepts_ranges = moonraker_stored_info(host, remote, reported_size, port=port)
     if stored_size is None:
         raise OSError("Die Datei konnte am Drucker nicht eindeutig bestätigt werden.")
-    verified_size = confirm_moonraker_copy(host, path, remote, stored_size, accepts_ranges, progress)
+    verified_size = confirm_moonraker_copy(host, path, remote, stored_size, accepts_ranges, progress, port=port)
+    _wait_moonraker_breath(host, port, size)
     return {"name": remote, "mode": mode, "size": verified_size}
 
 

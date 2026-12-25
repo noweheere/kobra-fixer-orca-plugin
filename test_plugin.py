@@ -118,6 +118,12 @@ class Handler(BaseHTTPRequestHandler):
                 },
             }}})
             return
+        if urlsplit(self.path).path == "/server/files/directory":
+            self.send_json(200, {"result": {"disk_usage": {"total": 6 * 1024**3, "used": 2 * 1024**3, "free": 4 * 1024**3}, "files": []}})
+            return
+        if urlsplit(self.path).path == "/machine/proc_stats":
+            self.send_json(200, {"result": {"system_memory": {"total": 220000, "available": 95000, "used": 125000}}})
+            return
         assert urlsplit(self.path).path == "/server/files/metadata"
         if metadata_404:
             self.send_json(404, {"error": {"code": 404, "message": "Metadata not available"}})
@@ -199,7 +205,7 @@ with tempfile.TemporaryDirectory() as temporary, HTTPServer(("127.0.0.1", 0), Ha
     class LocalConnection(real_http):
         def __init__(self, host, port=None, **options):
             assert (host, port) in {
-                ("127.0.0.1", 13618), ("192.168.10.44", 80),
+                ("127.0.0.1", 13618), ("192.168.10.44", 80), ("192.168.10.44", 7125),
                 ("192.168.10.45", 80), ("192.168.10.45", 18910),
             }
             super().__init__("127.0.0.1", server.server_port, **options)

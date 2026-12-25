@@ -4,7 +4,7 @@
 
 ## Update des bestehenden Eintrags
 
-Im [bestehenden Shared-Plugin](https://cloud.orcaslicer.com/app/plugins/shared-plugins/3bcf304d-afad-40ba-9cbc-184f77d924aa) den Versionseditor öffnen und **1.1.9** mit **kobra_fixer_orca_any.py** hochladen. Für diese Version genügt die universelle Datei. Die minimale OrcaSlicer-Version ist 2.5.0 mit Python-Plugin-Unterstützung. Changelog, Beschreibung und Screenshots ergänzen, den Scan abwarten und anschließend im Hub die Version und Plattformkennzeichnung prüfen.
+Im [bestehenden Shared-Plugin](https://cloud.orcaslicer.com/app/plugins/shared-plugins/3bcf304d-afad-40ba-9cbc-184f77d924aa) den Versionseditor öffnen und **1.2.0** mit **kobra_fixer_orca_any.py** hochladen. Für diese Version genügt die universelle Datei. Die minimale OrcaSlicer-Version ist 2.5.0 mit Python-Plugin-Unterstützung. Changelog, Beschreibung und Screenshots ergänzen, den Scan abwarten und anschließend im Hub die Version und Plattformkennzeichnung prüfen.
 
 ## Erstes Listing
 
@@ -23,6 +23,10 @@ Kobra-Fixer ergänzt Orca um einen Tab für den Anycubic Kobra 3 Max. Der Tab ze
 Version 0.5.0 ist als universelles Python-Paket für Windows, macOS und Linux vorgesehen. Der Orca-Build muss Python-Plugins und die Pages-API unterstützen. Die Oberfläche nutzt die Fensterbreite, bietet 90 bis 150 Prozent Ansichtsgröße und lässt sich zwischen Deutsch, Englisch, Ukrainisch, Polnisch, Französisch und Spanisch umschalten.
 
 Community-Projekt eines Nichtprogrammierers, per Vibe Coding mit KI entwickelt. Unabhängig von Anycubic und OrcaSlicer.
+
+### Changelog 1.2.0
+
+- **Turbo- & Stabilitäts-Upgrade für Mehrfach-Uploads am Kobra 3 Max:** Direkter Moonraker-Upload über Port `7125` (umgeht nginx-Buffering auf Port `80`), blitzschnelle 3-Slice-Range-Verifizierung schon ab `1 MB` mit Retry (kein langsamer Full-Download mehr), RAM-Cooldown über `/machine/proc_stats` nach großen Dateien gegen überlappende `metadata.py`-Prozesse auf dem 1-Kern-/217-MB-Drucker, Speicherplatz-Check vorab und `Connection: close`.
 
 ### Changelog 1.1.9
 

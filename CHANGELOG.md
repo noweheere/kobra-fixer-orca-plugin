@@ -1,5 +1,13 @@
 # Änderungen am Kobra-Fixer für Orca
 
+## 1.2.0
+
+- **Turbo- & Stabilitäts-Upgrade für Mehrfach-Uploads am Kobra 3 Max (Rinkhals / Moonraker):**
+  - **Direkt-Upload auf Moonraker Port `7125` (ohne nginx-Proxy-Puffer):** Umgeht den nginx-Request-Puffer auf Port `80` (spart doppeltes Schreiben und verhindert Proxy-Timeouts bei großen 200–500-MB-Dateien).
+  - **Blitzschnelle Range-Verifizierung ab `1 MB` (statt `16 MB`) + Retry:** Prüft Dateien ab 1 MB in `< 0,2 s` per 3-Slice-HTTP-`Range` (Anfang/Mitte/Ende + `; referenced_tools`, `192 KB` statt komplettem Full-Download) mit automatischem Retry, damit große Dateien nicht unnötig komplett zurückgeladen werden.
+  - **RAM- & `metadata.py`-Schutz auf 1-Kern-/217-MB-Druckern:** Wartet nach großen Uploads (`>= 15 MB`) kurz über `/machine/proc_stats`, bis wieder genügend freies RAM (`>= 45 MB`) verfügbar ist, damit sich im Batch keine `metadata.py`-/`MmuAcePatcher`-Prozesse überlagern und den Drucker zum Absturz bringen.
+  - **Speicherplatz-Prüfung vor dem Upload & `Connection: close`:** Prüft freien eMMC-Speicher vorab (inkl. `32 MB` Sicherheitsreserve), setzt `Connection: close` gegen hängende Sockets und hebt das Upload-Timeout auf `300 s`.
+
 ## 1.1.9
 
 - **Systematische Härtung für Standard-OrcaSlicer ohne MCP.**
