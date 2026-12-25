@@ -1,5 +1,9 @@
 # Änderungen am Kobra-Fixer für Orca
 
+## 1.3.1
+
+- **Kamera direkt über der Steuerung:** Die Live-Druckerkamera sitzt jetzt direkt oberhalb des Steuerungs-Panels (*Bewegen, Vorheizen & Kalibrieren*), damit das Kamerabild beim Verfahren und Kalibrieren immer im Blick bleibt.
+
 ## 1.3.0
 
 - **Neues Steuerungs-Panel rechts unter „Drucker & Live-Status“ (Rinkhals / Moonraker):**

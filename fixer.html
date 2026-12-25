@@ -196,6 +196,19 @@
 <div id="telemetryAceSlots" class="telemetry-ace-slots"></div>
 </div>
 </section>
+<details id="cameraPanel" open>
+<summary data-i18n>Druckerkamera</summary>
+<div id="cameraStage" class="camera-stage" hidden>
+<img id="cameraStream" alt="Livebild der Druckerkamera" referrerpolicy="no-referrer" hidden data-i18n-attrs="alt">
+<img id="cameraBuffer" alt="" aria-hidden="true" referrerpolicy="no-referrer" hidden>
+</div>
+<figure id="cameraPlaceholder" class="camera-placeholder">
+<img src="/* ORCA_FIXER_CAMERA_PLACEHOLDER_DATA_URL */" alt="Kamera-Platzhalter: Kobra 3 Max druckt das Kobra-Fixer-Logo" data-i18n-attrs="alt">
+<figcaption id="cameraPlaceholderBadge" class="camera-placeholder-badge" data-i18n>Kein Livebild</figcaption>
+</figure>
+<output id="cameraStatus" aria-live="polite"></output>
+<div id="cameraActions" class="actions camera-actions" hidden><button id="reloadCamera" type="button" data-i18n>Kamera neu laden</button></div>
+</details>
 <details id="controlPanel" class="control-panel" open hidden>
 <summary data-i18n>Steuerung (Bewegen, Vorheizen &amp; Kalibrieren)</summary>
 <div class="control-body">
@@ -263,19 +276,6 @@
 </div>
 <output id="controlStatus" aria-live="polite"></output>
 </div>
-</details>
-<details id="cameraPanel" open>
-<summary data-i18n>Druckerkamera</summary>
-<div id="cameraStage" class="camera-stage" hidden>
-<img id="cameraStream" alt="Livebild der Druckerkamera" referrerpolicy="no-referrer" hidden data-i18n-attrs="alt">
-<img id="cameraBuffer" alt="" aria-hidden="true" referrerpolicy="no-referrer" hidden>
-</div>
-<figure id="cameraPlaceholder" class="camera-placeholder">
-<img src="/* ORCA_FIXER_CAMERA_PLACEHOLDER_DATA_URL */" alt="Kamera-Platzhalter: Kobra 3 Max druckt das Kobra-Fixer-Logo" data-i18n-attrs="alt">
-<figcaption id="cameraPlaceholderBadge" class="camera-placeholder-badge" data-i18n>Kein Livebild</figcaption>
-</figure>
-<output id="cameraStatus" aria-live="polite"></output>
-<div id="cameraActions" class="actions camera-actions" hidden><button id="reloadCamera" type="button" data-i18n>Kamera neu laden</button></div>
 </details>
 <div class="firmware-field"><label for="firmwareMode" data-i18n>Reparaturmodus</label>
 <select id="firmwareMode">
