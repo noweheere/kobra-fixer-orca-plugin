@@ -196,6 +196,74 @@
 <div id="telemetryAceSlots" class="telemetry-ace-slots"></div>
 </div>
 </section>
+<details id="controlPanel" class="control-panel" open hidden>
+<summary data-i18n>Steuerung (Bewegen, Vorheizen &amp; Kalibrieren)</summary>
+<div class="control-body">
+<div class="control-group">
+<span class="control-label" data-i18n>Bewegen</span>
+<div class="jog-layout">
+<div class="jog-pads">
+<div class="jog-xy">
+<span></span><button type="button" data-jog="Y:1" aria-label="Y plus">Y+</button><span></span>
+<button type="button" data-jog="X:-1" aria-label="X minus">X−</button><button type="button" data-home="all" title="Alle Achsen referenzieren (G28)" aria-label="Home Alle">⌂</button><button type="button" data-jog="X:1" aria-label="X plus">X+</button>
+<span></span><button type="button" data-jog="Y:-1" aria-label="Y minus">Y−</button><span></span>
+</div>
+<div class="jog-z">
+<button type="button" data-jog="Z:1" aria-label="Z plus">Z+</button>
+<span></span>
+<button type="button" data-jog="Z:-1" aria-label="Z minus">Z−</button>
+</div>
+</div>
+<div class="jog-side">
+<div class="step-row">
+<span class="control-label" data-i18n>Schritt</span>
+<div class="step-group" role="group" aria-label="Schrittweite">
+<button type="button" data-step="0.1" aria-pressed="false">0,1</button>
+<button type="button" data-step="1" aria-pressed="false">1</button>
+<button type="button" data-step="10" aria-pressed="true">10</button>
+<button type="button" data-step="50" aria-pressed="false">50</button>
+</div>
+<span class="step-unit">mm</span>
+</div>
+<div class="control-chips">
+<button type="button" data-home="xy" data-i18n>XY-Referenz</button>
+<button type="button" data-home="z" data-i18n>Z-Referenz</button>
+<button type="button" id="motorsOffBtn" data-i18n>⏻ Motoren aus</button>
+</div>
+</div>
+</div>
+</div>
+<div class="control-group">
+<span class="control-label" data-i18n>Vorheizen</span>
+<div class="control-chips">
+<button type="button" data-preheat="210:60">PLA (210/60°)</button>
+<button type="button" data-preheat="240:80">PETG (240/80°)</button>
+<button type="button" data-preheat="260:100">ABS (260/100°)</button>
+<button type="button" data-preheat="0:0" data-i18n>Abkühlen (0°)</button>
+</div>
+<div class="preheat-custom">
+<label class="preheat-field"><span data-i18n>Düse</span><input id="preheatNozzle" type="number" min="0" max="300" step="5" value="240">°C</label>
+<label class="preheat-field"><span data-i18n>Bett</span><input id="preheatBed" type="number" min="0" max="120" step="5" value="80">°C</label>
+<button type="button" id="preheatApply" class="primary" data-i18n>Heizen</button>
+</div>
+</div>
+<div class="control-group">
+<span class="control-label" data-i18n>Kalibrieren</span>
+<div class="control-chips">
+<button type="button" data-cal="bed_mesh" data-i18n>Bett-Leveling (Mesh)</button>
+<button type="button" data-cal="shaper" data-i18n>Resonanz-Test</button>
+<button type="button" data-cal="wipe" data-i18n>Düse abwischen</button>
+<button type="button" data-cal="pid_nozzle" data-i18n>PID Düse (240°)</button>
+<button type="button" data-cal="pid_bed" data-i18n>PID Bett (80°)</button>
+</div>
+<div id="controlConfirm" class="confirmation" hidden>
+<p id="controlPrompt"></p>
+<div class="actions"><button id="controlYes" class="primary" type="button" data-i18n>Jetzt starten</button><button id="controlNo" type="button" data-i18n>Abbrechen</button></div>
+</div>
+</div>
+<output id="controlStatus" aria-live="polite"></output>
+</div>
+</details>
 <details id="cameraPanel" open>
 <summary data-i18n>Druckerkamera</summary>
 <div id="cameraStage" class="camera-stage" hidden>
@@ -1621,7 +1689,8 @@ async function pngPayload(blob) {
 
 
   const previewUrls = new Map();
-  let capturedTop, confirmation, uploaded, starting = false, pickedPackage, packageTicket = 0, packingPlate = false;
+  let capturedTop, confirmation, uploaded, starting = false, controlling = false, jogStep = 10, pendingCal = null;
+  let pickedPackage, packageTicket = 0, packingPlate = false;
   let inspected, result, plan, ticket = 0, revision = 0, sending = false, packing = false;
 
   // --- Interactive 3D G-Code Viewer (WebGL 1.0 + Canvas 2D fallback, zero dependencies) ---
@@ -2527,6 +2596,25 @@ async function pngPayload(blob) {
       : 'Für diese Datei sind keine Begleitdateien im ZIP nötig.');
     setButtonState(upload, !canUpload(ready), uploadDisabledReason(ready, false));
     setButtonState(draft, !(inspected && usedFilaments(inspected).length), 'Zuerst eine Datei mit erkannten Filamenten laden.');
+    const ctrlPanel = get('controlPanel');
+    if (ctrlPanel) {
+      const showCtrl = embedded && networkMode === 'moonraker';
+      ctrlPanel.hidden = !showCtrl;
+      const ctrlDisabled = !(showCtrl && availability === 'ready' && !sending && !starting && !controlling);
+      const ctrlReason = controlling || sending || starting ? 'Bitte warten, ein Vorgang läuft …'
+        : availability === 'busy' ? 'Drucker druckt gerade – Steuerung gesperrt.'
+        : 'Druckerstatus erst prüfen (Rinkhals / Moonraker).';
+      if (typeof ctrlPanel.querySelectorAll === 'function') {
+        for (const btn of ctrlPanel.querySelectorAll('button:not([data-step]):not(#controlYes):not(#controlNo)')) {
+          setButtonState(btn, ctrlDisabled, ctrlReason);
+        }
+      }
+      if (ctrlDisabled && pendingCal) {
+        pendingCal = null;
+        const cc = get('controlConfirm');
+        if (cc) cc.hidden = true;
+      }
+    }
   }
   if (!embedded) setMessage(uploadStatus, 'Der Drucker-Upload steht im Orca-Tab zur Verfügung.');
   function populatePrinters(list, forceShow = false) {
@@ -3656,6 +3744,107 @@ async function pngPayload(blob) {
       refresh();
     }
   };
+  const ctrlPanel = get('controlPanel');
+  const controlStatus = get('controlStatus');
+  const controlConfirm = get('controlConfirm');
+  async function sendPrinterCmd(kind, params, busyText) {
+    if (!embedded || networkMode !== 'moonraker' || availability !== 'ready' || controlling || sending || starting) return;
+    const printer = host.value.trim();
+    if (!printer) return;
+    controlling = true;
+    refresh();
+    if (controlStatus) {
+      setBusy(controlStatus, true);
+      setMessage(controlStatus, busyText || 'Befehl wird an den Drucker gesendet …');
+    }
+    try {
+      const res = await orcaRequest('printer_cmd', {printer, kind, params}, 25000);
+      if (controlStatus) {
+        setBusy(controlStatus, false);
+        setMessage(controlStatus, res?.message || 'Befehl ausgeführt.');
+      }
+      void probeHost('Druckerstatus');
+    } catch (error) {
+      if (controlStatus) {
+        setBusy(controlStatus, false);
+        setMessage(controlStatus, error.message);
+      }
+    } finally {
+      if (controlStatus) setBusy(controlStatus, false);
+      controlling = false;
+      refresh();
+    }
+  }
+  if (ctrlPanel && typeof ctrlPanel.querySelectorAll === 'function') {
+    for (const btn of ctrlPanel.querySelectorAll('[data-step]')) {
+      btn.onclick = () => {
+        jogStep = Number(btn.dataset.step) || 10;
+        for (const other of ctrlPanel.querySelectorAll('[data-step]')) {
+          other.setAttribute('aria-pressed', String(other === btn));
+        }
+      };
+    }
+    for (const btn of ctrlPanel.querySelectorAll('[data-jog]')) {
+      btn.onclick = () => {
+        const [axis, dir] = btn.dataset.jog.split(':');
+        void sendPrinterCmd('jog', {axis, dir: Number(dir), step: jogStep}, `${axis}${Number(dir) > 0 ? '+' : '−'}${jogStep} mm …`);
+      };
+    }
+    for (const btn of ctrlPanel.querySelectorAll('[data-home]')) {
+      btn.onclick = () => {
+        const axes = btn.dataset.home;
+        void sendPrinterCmd('home', {axes}, axes === 'all' ? 'Referenzfahrt (Alle Achsen) …' : `${axes.toUpperCase()}-Referenzfahrt …`);
+      };
+    }
+    const motorsBtn = get('motorsOffBtn');
+    if (motorsBtn) motorsBtn.onclick = () => void sendPrinterCmd('motors_off', {}, 'Motoren werden ausgeschaltet …');
+    for (const btn of ctrlPanel.querySelectorAll('[data-preheat]')) {
+      btn.onclick = () => {
+        const [nozzle, bed] = btn.dataset.preheat.split(':').map(Number);
+        const nIn = get('preheatNozzle'), bIn = get('preheatBed');
+        if (nIn && nozzle > 0) nIn.value = String(nozzle);
+        if (bIn && bed > 0) bIn.value = String(bed);
+        void sendPrinterCmd('preheat', {nozzle, bed}, nozzle === 0 && bed === 0 ? 'Heizer werden ausgeschaltet …' : `Vorheizen (${nozzle} °C / ${bed} °C) …`);
+      };
+    }
+    const preheatApply = get('preheatApply');
+    if (preheatApply) {
+      preheatApply.onclick = () => {
+        const nozzle = Math.max(0, Math.min(300, Math.round(Number(get('preheatNozzle')?.value) || 0)));
+        const bed = Math.max(0, Math.min(120, Math.round(Number(get('preheatBed')?.value) || 0)));
+        void sendPrinterCmd('preheat', {nozzle, bed}, nozzle === 0 && bed === 0 ? 'Heizer werden ausgeschaltet …' : `Vorheizen (${nozzle} °C / ${bed} °C) …`);
+      };
+    }
+    const calPrompts = {
+      bed_mesh: 'Bett-Leveling (G28 + BED_MESH_CALIBRATE) jetzt am Drucker starten?',
+      shaper: 'Resonanz-Test / Input Shaper (G28 + SHAPER_CALIBRATE) jetzt am Drucker starten?',
+      pid_nozzle: 'PID-Kalibrierung der Düse auf 240 °C jetzt am Drucker starten?',
+      pid_bed: 'PID-Kalibrierung des Heizbetts auf 80 °C jetzt am Drucker starten?'
+    };
+    for (const btn of ctrlPanel.querySelectorAll('[data-cal]')) {
+      btn.onclick = () => {
+        const cal = btn.dataset.cal;
+        if (cal === 'wipe') {
+          void sendPrinterCmd('calibrate', {cal}, 'Düsenreinigung wird ausgeführt …');
+          return;
+        }
+        pendingCal = cal;
+        if (get('controlPrompt')) setMessage(get('controlPrompt'), calPrompts[cal] || 'Kalibrierung jetzt starten?');
+        if (controlConfirm) controlConfirm.hidden = false;
+        get('controlNo')?.focus();
+      };
+    }
+    if (get('controlNo')) get('controlNo').onclick = () => {
+      pendingCal = null;
+      if (controlConfirm) controlConfirm.hidden = true;
+    };
+    if (get('controlYes')) get('controlYes').onclick = () => {
+      const cal = pendingCal;
+      pendingCal = null;
+      if (controlConfirm) controlConfirm.hidden = true;
+      if (cal) void sendPrinterCmd('calibrate', {cal}, 'Kalibrierung wird am Drucker gestartet …');
+    };
+  }
 })();
 </script>
 </body>

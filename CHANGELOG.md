@@ -1,5 +1,12 @@
 # Änderungen am Kobra-Fixer für Orca
 
+## 1.3.0
+
+- **Neues Steuerungs-Panel rechts unter „Drucker & Live-Status“ (Rinkhals / Moonraker):**
+  - **Bewegen (Jog & Referenzfahrt):** Steuerkreuz (`X−/X+`, `Y+/Y−`, `Z+/Z−`, `⌂` Home Alle), wählbare Schrittweite (`0,1` / `1` / `10` / `50 mm`), `XY-Referenz` (`G28 X Y`), `Z-Referenz` (`G28 Z`) und `⏻ Motoren aus` (`M84`).
+  - **Vorheizen & Abkühlen:** Schnell-Presets für **PLA (210/60 °C)**, **PETG (240/80 °C)**, **ABS (260/100 °C)** und **Abkühlen (`TURN_OFF_HEATERS`)** sowie frei wählbare Zieltemperaturen für Düse (`0–300 °C`) und Heizbett (`0–120 °C`).
+  - **Kalibrieren (Kobra 3 Max Rinkhals-Makros):** **Bett-Leveling (Mesh)**, **Resonanz-Test (Input Shaper)**, **Düse abwischen (`WIPE_NOZZLE`)**, **PID Düse (240 °C)** und **PID Bett (80 °C)** – alle langen Kalibrierungen mit Sicherheitsabfrage, und die gesamte Steuerung wird bei aktivem Druck automatisch gesperrt.
+
 ## 1.2.2
 
 - **Kein minutenlanges Hängen mehr bei „Warte auf die Antwort des Druckers …“ (Rinkhals / Moonraker):**
